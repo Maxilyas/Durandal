@@ -275,6 +275,24 @@ function C.ConfirmButton(parent, width, height, key, kind, onConfirm)
     return b
 end
 
+-- A few words to click, in the accent colour, as wide as they are.
+function C.Link(page, parent, key, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(10, 16)
+    local text = C.Label(b, 11, COLORS.text, key)
+    text:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+    text:SetJustifyH("RIGHT")
+    b.Refresh = function()
+        text:SetTextColor(C.Accent())
+        b:SetWidth(C.TextWidth(text, 11) + 2)
+    end
+    b:SetScript("OnEnter", function() text:SetTextColor(1, 1, 1) end)
+    b:SetScript("OnLeave", b.Refresh)
+    b:SetScript("OnClick", onClick)
+    page:Add(b.Refresh)
+    return b
+end
+
 ---------------------------------------------------------------------------
 -- Switch, alone or with its text (the whole line is clickable).
 ---------------------------------------------------------------------------
@@ -339,7 +357,8 @@ end
 ---------------------------------------------------------------------------
 -- Cards: a setting shown by what it changes on screen. A drawing (`art`), a
 -- name, and below them what sets it (`control`). In a block, the cards that
--- have something to offer share the width; one alone lies flat.
+-- have something to offer share the width; a wide one lies flat, with its name
+-- on two lines if it has to.
 --   spec.key or spec.name()   its name
 --   spec.tip or spec.tip()    text key of the line in its tooltip
 --   spec.art(card)            its drawing: a frame with Draw(on); stretches = true and Resize(width)
@@ -369,6 +388,7 @@ function CardMixin:Fit(width, flat)
         name:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3, 25)
     end
     name:SetJustifyH(flat and "LEFT" or "CENTER")
+    name:SetWordWrap(flat and true or false)
 end
 -- Its ground and its name; returns the colour of the ground.
 function CardMixin:Ground(on)
@@ -521,7 +541,7 @@ end
 -- A block of cards under its title. make(block): the list of its cards.
 -- columns: how many on a line, at most (else all of them).
 -- block.Any(): is there a card to show?
-local CARD_GAP, CARD_TOP = 8, 26
+local CARD_GAP, CARD_TOP, CARD_WIDE = 8, 26, 200       -- wide enough to lie flat
 function C.Cards(page, parent, width, key, make, columns)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(width, CARD_TOP)
@@ -545,7 +565,7 @@ function C.Cards(page, parent, width, key, make, columns)
         for i, card in ipairs(list) do
             local column = (i - 1) % perLine
             if column == 0 and i > 1 then y, tallest = y + tallest + CARD_GAP, 0 end
-            card:Fit(each, #list == 1)
+            card:Fit(each, #list == 1 or each >= CARD_WIDE and not card.art.stretches)
             card:ClearAllPoints()
             card:SetPoint("TOPLEFT", f, "TOPLEFT", column * (each + CARD_GAP), -y)
             card.Refresh()
@@ -586,8 +606,13 @@ function C.Slider(page, parent, width, labelWidth, key, minValue, maxValue, step
     rail:SetHeight(6)
     rail:SetFrameLevel(math.max(0, s:GetFrameLevel() - 1))      -- under the knob
     fill(C.Round(rail, 3), COLORS.track)
+    -- The game only moves its own thumb, which it may leave undrawn the first
+    -- time a page is opened: the knob is a picture that follows it.
     local thumb = C.Disc(s, 14, "OVERLAY")
     s:SetThumbTexture(thumb)
+    thumb:SetAlpha(0)
+    local knob = C.Disc(s, 14, "OVERLAY", 2)
+    knob:SetPoint("CENTER", thumb, "CENTER", 0, 0)
     -- The part already travelled, from the left end to the knob.
     local done = s:CreateTexture(nil, "ARTWORK")
     done:SetTexture(UI.WHITE)
@@ -611,7 +636,7 @@ function C.Slider(page, parent, width, labelWidth, key, minValue, maxValue, step
         s:SetValue(v)
         show(v)
         local r, g, b = C.Accent()
-        thumb:SetVertexColor(r, g, b)
+        knob:SetVertexColor(r, g, b)
         done:SetVertexColor(r, g, b, 0.75)
         value:SetTextColor(r, g, b)
         updating = false

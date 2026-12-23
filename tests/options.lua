@@ -425,7 +425,7 @@ check("named after the spells known", setting("GLOW_execute").name.__text == ns.
 M.player.known[10314], M.player.known[24239] = nil, nil M.fire("SPELLS_CHANGED") M.advance(2)
 pressPart("util") pressPart("main")
 local alone = setting("GLOW_attack")
-check("neither known: no card for them, and the one left lies flat", not setting("GLOW_execute") and math.abs(alone:GetWidth() - 386) < 0.1 and alone:GetHeight() == 52, alone:GetHeight())
+check("neither known: no card for them, and the one left lies flat", not setting("GLOW_execute") and math.abs(alone:GetWidth() - 466) < 0.1 and alone:GetHeight() == 52, alone:GetHeight())
 M.player.known[10314], M.player.known[24239] = true, true M.fire("SPELLS_CHANGED") M.advance(2)
 pressPart("util") pressPart("main")
 
@@ -481,7 +481,7 @@ local function card(kind) return find(function(f) return rawget(f, "kind") == ki
 local function dot(kind, value) for _, d in ipairs(card(kind).dots) do if d.value == value then return d end end end
 check("a card for what the player has, none for Oath of Light", card("aura") and card("fury") and card("blessing") and not card("oath"))
 local first, last = card("aura"), card("blessing")
-check("they share the width", math.abs(first:GetWidth() * 3 + 16 - (820 - 372 - 62)) < 0.1 and first:GetWidth() == last:GetWidth(), first:GetWidth())
+check("they share the width", math.abs(first:GetWidth() * 3 + 16 - 466) < 0.1 and first:GetWidth() == last:GetWidth(), first:GetWidth())
 check("each looks as in the panel: aura in red, Righteous Fury in grey", first.art.wash:IsShown() and not card("fury").art.wash:IsShown())
 local went = {}
 for i = 1, 3 do press(card("fury"), "the card of Righteous Fury") went[i] = ns.db.track.fury end

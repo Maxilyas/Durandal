@@ -38,6 +38,7 @@ C'est le cœur de l'addon. À relire avant toute nouveauté.
 - **Lancer un sort au clic** demande un bouton sécurisé, préparé hors combat, dans un cadre à part placé en coordonnées d'écran (`Click.lua`). Le jeu l'affiche ou le cache lui-même : `[combat] hide; show`, `[combat] show; hide`, `[@party1,exists] show; hide`.
 - **Une liste au survol en combat** s'ouvre par les gestionnaires sécurisés du jeu (`SecureHandlerWrapScript`, `RegisterAutoHide`).
 - **La bénédiction ou l'aura d'un autre paladin** hors du groupe n'a pas de lanceur : ne compter que `sourceUnit == "player"`.
+- **Un personnage a un nom de famille.** `UnitName` rend le prénom et le nom séparément, mais le jeu écrit « Prénom Nom » dans `UNIT_SPELLCAST_SENT`. Ne jamais comparer les deux directement (`named`, dans `State.lua`).
 - Un changement de disposition demandé en combat attend la fin du combat (`ns.RequestRebuild`).
 - En champ de bataille, tout reste caché pendant tout le match, même hors combat.
 
@@ -53,15 +54,15 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 
 Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
 
-Dans « My HUD », un réglage est une **carte** : un dessin de ce qu'il change à l'écran, un nom court, et la phrase complète au survol. Les cartes sont dans `Controls.lua` (`C.Cards`, `C.SwitchCard`, `C.DotsCard`...), leurs dessins et leur liste dans `Options.lua` (`PART_CARDS`). L'ordre d'une page : taille, ce qu'elle montre, alertes, et « Où la mettre » à la fin.
+Dans « My HUD », un réglage est une **carte** : un dessin de ce qu'il change à l'écran, un nom court, et la phrase complète au survol. Les cartes sont dans `Controls.lua` (`C.Cards`, `C.SwitchCard`, `C.DotsCard`...), leurs dessins et leur liste dans `Options.lua` (`PART_CARDS`). L'ordre d'une page, voulu par l'auteur : taille, « Où la mettre », ce qu'elle montre, alertes. **Aucune page ne doit défiler**, sans être serrée pour autant : `tests/pages.lua` le vérifie, même avec tout à part.
 
 Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir se changer dans la fenêtre : `tests/options.lua` le vérifie. S'il prend une valeur parmi plusieurs, l'ajouter à `CHOICES` dans `Share.lua`.
 
 ## Ce qui est vu en jeu, et ce qui ne l'est pas
 
-**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options.
+**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance hors combat.
 
-**Pas encore confirmé** : temps de Forbearance sur les sorts bloqués et suivi rouge / gris / masqué du panneau (1.6.2), Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : temps de Forbearance en combat (corrigé après un premier essai en jeu, 1.6.2), Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 
