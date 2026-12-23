@@ -170,6 +170,30 @@ check("grey only for Righteous Fury unless changed", ns.db.track.aura == "red" a
 M.player.known[1328548] = nil M.fire("SPELLS_CHANGED") M.advance(1)
 look()
 
+-- Reported from the game: out of reach, the game casts it on the paladin instead
+local told, choices = 0, ns.db.classBlessings
+ns.db.classBlessings = {}
+UIErrorsFrame = { AddMessage = function() told = told + 1 end }
+M.party[2].auras[WISDOM] = nil look()
+check("in reach: cast on the ally", click("party2") == "spell " .. WISDOM .. " on party2", USED)
+for what, sign in pairs({ ["out of reach"] = "far", dead = "dead", offline = "offline", ["in another place"] = "elsewhere" }) do
+    M.party[2].auras[WISDOM], M.party[2][sign] = nil, true
+    told = 0 M.advance(0.2)
+    check(what .. ": a click does nothing, and says so", click("party2") == nil and told == 1, tostring(USED) .. " " .. told)
+    M.point(marks.party2.button)
+    local first = list.buttons[1]
+    USED = nil M.secureClick(first)
+    check(what .. ": nor from the list", USED == nil and told == 2, tostring(USED))
+    M.point(nil) M.advance(1)
+    check(what .. ": right click still chooses", marks.party2.next ~= nil and (function() local following = marks.party2.next.value click("party2", "RightButton") look() return marks.party2.choice.value == following end)())
+    M.party[2][sign] = nil
+    marks.party2.Remember("blessingOfWisdom") look()
+end
+check("back in reach: cast again", click("party2") == "spell " .. WISDOM .. " on party2", USED)
+M.party[2].auras[WISDOM] = { M.time + 3000, 3600 }
+check("oneself: never out of reach", (function() M.player.auras[WISDOM] = nil look() return click("player") end)() == "spell " .. WISDOM .. " on player", USED)
+M.player.auras[WISDOM] = nil ns.db.classBlessings = choices look()
+
 -- In a fight, hidden HUD
 M.setCombat(true) M.advance(2)
 check("gone in a fight, nothing refused by the game", not marks.party1:IsShown() and not click("party1") and #M.blocked == 0, table.concat(M.blocked, " "))

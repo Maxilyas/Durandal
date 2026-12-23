@@ -94,9 +94,40 @@ local function secureButton(parent)
     return button
 end
 
+-- Can this spell not go to that ally now? The game would then cast it on the
+-- paladin instead (its option "Auto Self Cast").
+local function outOfReach(spell, unit)
+    if not spell or not unit or unit == "player" then return false end
+    if Bool(Call(UnitIsDeadOrGhost, unit)) or Bool(Call(UnitIsConnected, unit)) == false or Bool(Call(UnitIsVisible, unit)) == false then return true end
+    local reach = C_Spell and C_Spell.IsSpellInRange and Call(C_Spell.IsSpellInRange, spell, unit)
+    return not ns.IsSecret(reach) and reach == false
+end
+-- As the game says it for a spell cast from its own bars.
+local function tellOutOfReach()
+    if UIErrorsFrame then ns.Method(UIErrorsFrame, "AddMessage", SPELL_FAILED_OUT_OF_RANGE or L.OUT_OF_REACH, 1, 0.12, 0.12) end
+end
+-- In a fight a secure button cannot be changed, but a plain frame may stand in
+-- front of it: it takes the clicks, and lets the mouse over through.
+local shields = {}
+local function shield(button)
+    if button.shield then return end
+    local s = CreateFrame("Frame", nil, button)
+    s:SetAllPoints(button)
+    s:SetFrameLevel((Num(ns.Method(button, "GetFrameLevel")) or 1) + 30)
+    ns.Method(s, "SetMouseClickEnabled", true)
+    ns.Method(s, "SetMouseMotionEnabled", false)
+    s:SetScript("OnMouseDown", tellOutOfReach)
+    s:Hide()
+    button.shield = s
+    shields[#shields + 1] = button
+end
+
 -- A spell is cast on the unit; an item goes on the main hand.
 local function setAction(button, choice, unit, idle)
     unit = unit or "player"
+    button.unit, button.idle = unit, idle
+    button.far = not idle and outOfReach(choice.spell, unit)
+    idle = idle or button.far
     local signature = idle and "idle" or choice.item and "item:" .. choice.item or "spell:" .. choice.spell .. "@" .. unit
     button.choice = choice
     if button.action == signature then return end
@@ -269,6 +300,7 @@ local function choiceButton(i)
     button:HookScript("OnClick", function(self, which, down)
         local mark = list.mark
         if down or not mark or not mayTouch() then return end
+        if which == "LeftButton" and self.far then return tellOutOfReach() end
         mark.Remember(self.choice.value)
         if which == "LeftButton" then
             if GameTooltip then GameTooltip:Hide() end
@@ -342,7 +374,8 @@ local function buttonFor(mark)
     button:SetFrameLevel((Num(ns.Method(mark, "GetFrameLevel")) or 1) + 20)
     Click.Hover(button, mark, Click.Open)
     -- Right click: the next one, from now on.
-    button:HookScript("OnClick", function(_, which, down)
+    button:HookScript("OnClick", function(self, which, down)
+        if which == "LeftButton" and self.far and not down then tellOutOfReach() end
         if which ~= "RightButton" or down or not mark.next or not mayTouch() then return end
         mark.Remember(mark.next.value)
         mark.Refresh()
@@ -452,6 +485,7 @@ local function fillList(button, cell, choices, unit)
             one = newChoice(frame)
             if not one then break end
             pcall(SecureHandlerWrapScript, one, "OnClick", keeper, BEFORE, AFTER)
+            shield(one)
             one:HookScript("OnEnter", function(self)
                 self.art:SetBorderColor(1, 1, 1, 1)
                 choiceTip(self, frame.side, frame.unit)
@@ -463,6 +497,7 @@ local function fillList(button, cell, choices, unit)
             frame.buttons[i] = one
         end
         one.choice = choice
+        one.spell, one.unit = choice.spell, choice.unit or unit
         placeChoice(one, frame, side, i, length, gap)
         dressChoice(one.art, choice, length)
         one.art:SetBorderColor(0, 0, 0, 1)
@@ -493,6 +528,7 @@ function Click.InFight(cell, spell, unit, wide, high, choices)
         button = secureButton(arena) or false
         cell.button = button
         if button then
+            shield(button)
             cell.edge = UI.Border(cell, 1, 1, 1, 1, "OVERLAY", -2)
             cell.edge:SetShown(false)
             if choices then fightList(button) end               -- before the rest: the game's part comes first
@@ -541,6 +577,17 @@ function Click.InFight(cell, spell, unit, wide, high, choices)
     button:Show()
     follow(button, cell.unit)
 end
+-- Who is out of reach changes all the time, in a fight or not.
+ns.Every(0.1, "reach", function()
+    if ns.state.combat then
+        for _, button in ipairs(shields) do button.shield:SetShown(outOfReach(button.spell, button.unit)) end
+    elseif mayTouch() then
+        local function again(button) if button and button.choice and button:IsShown() then setAction(button, button.choice, button.unit, button.idle) end end
+        for _, mark in ipairs(Click.marks) do again(mark.button) end
+        for _, button in ipairs(list and list:IsShown() and list.buttons or {}) do again(button) end
+    end
+end)
+
 -- Left open at the end of a fight: closed for the next one.
 function Click.CloseInFight()
     if not arena or not ns.CanLayout(arena) then return end

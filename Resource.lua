@@ -364,7 +364,7 @@ function seal:Alert()
     local state, glow = ns.state, ns.db.glow
     if not self.enabled or not state.combat or ns.testing or not self.known then return nil end
     local left = ns.SealLeft()
-    if left <= 0 then return glow.missing and "missing" or nil end
+    if left <= 0 then return glow.missing and not ns.SealUp() and "missing" or nil end
     if left <= ENDING then return glow.expiring and "ending" or nil end
     return nil
 end
@@ -372,7 +372,7 @@ end
 local function updateSeal()
     local f = seal.frame
     if not f or not seal.enabled then return end
-    local left, _, duration = ns.SealLeft()
+    local left, _, duration, unsure = ns.SealLeft()
     local key = ns.seal and ns.seal.key
     if key ~= seal.shown then
         seal.shown = key
@@ -387,7 +387,7 @@ local function updateSeal()
     end
     f.bar:SetMinMaxValues(0, duration or 1)
     f.bar:SetValue(left)
-    if left > 0 then
+    if left > 0 and not unsure then
         f.time:SetFormattedText(left < 3 and "%.1f" or "%d", left < 3 and left or math.floor(left + 0.5))
     else
         f.time:SetText("")

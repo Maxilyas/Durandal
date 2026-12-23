@@ -155,7 +155,9 @@ function impl:GetRight() local l, _, w = rect(self) return l + w end
 function impl:GetTop() local _, b, _, h = rect(self) return b + h end
 function impl:GetCenter() local l, b, w, h = rect(self) return l + w / 2, b + h / 2 end
 function impl:GetNumPoints() return #self.__points end
-function impl:EnableMouse(on) self.__mouse = on and true or false end
+function impl:EnableMouse(on) self.__mouse, self.__clicks = on and true or false, on and true or false end
+function impl:SetMouseClickEnabled(on) self.__clicks = on and true or false end
+function impl:SetMouseMotionEnabled(on) self.__mouse = on and true or false end
 function impl:EnableMouseWheel(on) self.__wheel = on and true or false end
 -- M.mouse: the frame under the cursor (and so are the ones it sits in).
 function impl:IsMouseOver()
@@ -478,6 +480,13 @@ end
 function M.secureClick(button, which)
     local up = button
     while up do if not up.__shown then return false end up = up.__parent end
+    -- Something that takes the clicks stands over it.
+    for _, f in ipairs(M.frames) do
+        if f.__parent == button and f.__kind == "Frame" and f.__shown and f.__clicks then
+            if f.__scripts.OnMouseDown then f.__scripts.OnMouseDown(f, which or "LeftButton") end
+            return true
+        end
+    end
     local a = button.__attributes or {}
     -- "spell1" is for the left button only, "spell" for all of them.
     local n = which == "RightButton" and "2" or "1"
@@ -580,6 +589,7 @@ function UnitName(unit)
     if unit == "target" and M.target and not M.target.me then return S(M.target.name or "Venture Co. Surveyor") end
     return "Someone", M.player.surname
 end
+function UnitIsVisible(unit) local a = ally(unit) return not (a and a.elsewhere) end
 function UnitIsConnected(unit) local a = ally(unit) return not (a and a.offline) end
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 } }
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 } }
@@ -864,7 +874,8 @@ C_Spell = {
         local cost = (M.costs and M.costs[id]) or COSTS[id] or 50
         return { { type = 0, cost = S(cost) } }
     end,
-    IsSpellUsable = function(id) if M.noPower then return false, true end return not (M.unusable and M.unusable[id]), false end,
+    -- Judgement and Swift Judgement ask for a Seal.
+    IsSpellUsable = function(id) if (id == 20271 or id == 1310994) and not M.hasSeal() then return false, false end if M.noPower then return false, true end return not (M.unusable and M.unusable[id]), false end,
     IsSpellInRange = function(_, unit) local a = M.party[tonumber(tostring(unit):match("^party(%d)$") or "")] if a then return not a.far end return not M.outOfRange end,
     GetSpellCooldown = function(id)
         local cd = M.cooldowns[id]
@@ -881,7 +892,19 @@ C_Spell = {
 ---------------------------------------------------------------------------
 -- Drivers
 ---------------------------------------------------------------------------
+-- Has the player really a Seal? M.sealUp says so; else what was cast, or is shown.
+local SEALS = {}
+for _, id in ipairs({ 20154, 21084, 20287, 20288, 20289, 20290, 20291, 20292, 20293, 20375, 20915, 20918, 20919, 20920, 21082, 20162, 20305, 20306, 20307,
+    20308, 1311649, 1311656, 20163, 20419, 20421, 20422, 20423, 20165, 20347, 20348, 20349, 20166, 20356, 20357, 20164 }) do SEALS[id] = true end
+local sealEnds = 0
+function M.hasSeal()
+    if M.sealUp ~= nil then return M.sealUp end
+    for id, a in pairs(M.player.auras) do if SEALS[id] and (not a[1] or a[1] > M.time) then return true end end
+    return M.time < sealEnds
+end
 function M.fire(event, ...)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and SEALS[(select(3, ...))] then sealEnds = M.time + 30 end
+    if event == "PLAYER_DEAD" then sealEnds = 0 end
     if event == "GROUP_ROSTER_UPDATE" then M.followGroup() end
     for _, f in ipairs(M.frames) do
         local reg = f.__events and f.__events[event]
