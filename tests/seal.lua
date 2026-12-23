@@ -44,6 +44,43 @@ check("a lower rank is the same Seal", ns.seal and ns.seal.key == "sealOfRighteo
 M.fire("PLAYER_DEAD")
 check("lost on death", ns.seal == nil)
 
+-- Reported from the game: a Seal that was up, "No Seal" in the next fight --------------
+local function wisdom() return ns.seal and ns.seal.key == "sealOfWisdom" end
+M.setCombat(false) M.advance(1)
+cast("sealOfWisdom")
+M.advance(0.9)                                   -- the effect itself comes a moment after the cast
+M.setCombat(true) M.advance(0.5)
+check("cast just before a fight: counted in it", wisdom() and near(ns.SealLeft(), 28.5) and seal:Alert() == nil, ns.SealLeft())
+M.setCombat(false)
+M.player.auras[20357] = { M.time + 20, 30 } M.advance(1)
+M.player.auras[20357] = nil M.sealUp = true      -- not shown for a moment, though Judgement could be cast
+M.advance(0.6)
+check("not shown for a moment out of a fight: kept", wisdom())
+M.setCombat(true) M.advance(0.5)
+check("not shown by the game right before the fight: still there", wisdom() and near(ns.SealLeft(), 17.9), ns.SealLeft())
+local alarm = false
+for _ = 1, 40 do M.advance(0.5) alarm = alarm or seal.frame.haloFrame:IsShown() and seal:Alert() == "missing" end
+check("never in red meanwhile", not alarm)
+check("counted as over, but Judgement can still be cast: there is a Seal", wisdom() and seal:Alert() == nil and seal.frame.time.__text == "" and not seal.frame.haloFrame:IsShown(),
+    tostring(ns.seal and ns.seal.key) .. " " .. tostring(seal:Alert()))
+M.sealUp = false M.advance(0.7)
+check("once Judgement cannot: red", ns.seal == nil and seal:Alert() == "missing")
+M.sealUp = nil
+cast("sealOfWisdom")
+ns.Fire("TEST", true) ns.testing = true M.advance(0.2) ns.testing = false ns.Fire("TEST", false) M.advance(0.7)
+check("a demonstration cut short by a fight: the real Seal is back", wisdom() and near(ns.SealLeft(), 29), ns.SealLeft())
+M.setCombat(false) M.player.auras[20357] = { M.time + 20, 30 } M.advance(1)
+M.player.auras[20357] = nil M.sealUp = false M.advance(1.1)
+check("taken off out of a fight: said so", ns.seal == nil)
+M.sealUp = nil
+M.player.known[20271] = nil M.fire("SPELLS_CHANGED") M.advance(1)
+cast("sealOfWisdom") M.advance(0.7)
+check("before Judgement is learned: the effect has a second to come", wisdom())
+M.advance(1)
+check("no longer", ns.seal == nil)
+M.player.known[20271] = true M.fire("SPELLS_CHANGED") M.advance(1)
+M.setCombat(true)
+
 -- What a Judgement leaves -----------------------------------------------------------
 cast("sealOfRighteousness") cast("judgement")
 check("Righteousness leaves nothing on the target", ns.TimerLeft("judgement") == 0)

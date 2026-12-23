@@ -242,23 +242,67 @@ end)
 -- The active Seal. Judgement leaves it in place on Forever; another Seal, its
 -- end or death takes it off. In combat it is known from the player's casts;
 -- out of combat the game shows the buff itself, which corrects the record.
--- ns.seal = { key, start, dur } or nil.
+-- Judgement asks for a Seal: whether it can be cast, which is never hidden,
+-- tells at any time that there is one.
+-- ns.seal = { key, start, dur, unsure = its time left is not known } or nil.
 ---------------------------------------------------------------------------
-local function setSeal(key, start, duration)
+local SETTLE = 1                   -- seconds: the effect comes a moment after the cast, and goes a moment after its end
+local sealCast, lastSeal, sinceOver = -SETTLE, nil, nil
+
+-- true: there is a Seal. false: there is none. nil: cannot tell.
+local function sealUp()
+    local id = ns.KnownSpell("judgement")
+    if not (id and C_Spell and C_Spell.IsSpellUsable) then return nil end
+    local usable, noPower = Call(C_Spell.IsSpellUsable, id)
+    usable, noPower = Bool(usable), Bool(noPower)
+    if usable then return true end
+    if usable == false and noPower == false then return false end
+    return nil
+end
+ns.SealUp = sealUp
+
+local function setSeal(key, start, duration, unsure)
     local before = ns.seal
     if not key then
         if before then ns.seal = nil ns.Fire("SEAL") end
         return
     end
-    if before and before.key == key and math.abs(before.start - start) < 0.5 then return end
-    ns.seal = { key = key, start = start, dur = duration }
+    if before and before.key == key and math.abs(before.start - start) < 0.5 and not before.unsure then return end
+    ns.seal = { key = key, start = start, dur = duration, unsure = unsure }
+    if not unsure then
+        lastSeal = ns.seal
+        if type(ns.db.prepMemory) ~= "table" then ns.db.prepMemory = {} end
+        ns.db.prepMemory.seal = key               -- for a /reload in the middle of a fight
+    end
     ns.Fire("SEAL")
 end
 
+-- In a fight: a Seal taken for gone while Judgement can still be cast is back,
+-- with its time left if that was known.
+local function recoverSeal()
+    local up = sealUp()
+    if ns.seal then
+        if ns.seal.unsure and up == false then setSeal(nil) end
+        return
+    end
+    local key = lastSeal and lastSeal.key or type(ns.db.prepMemory) == "table" and ns.db.prepMemory.seal
+    if not up or not ns.SPELLS[key or ""] then sinceOver = nil return end
+    if lastSeal and lastSeal.start + lastSeal.dur > GetTime() then
+        setSeal(lastSeal.key, lastSeal.start, lastSeal.dur)
+        return
+    end
+    sinceOver = sinceOver or GetTime()
+    if GetTime() - sinceOver >= SETTLE then
+        sinceOver = nil
+        setSeal(key, GetTime(), ns.SEAL_TIME, true)
+    end
+end
+
 local function readSeal()
-    if ns.testing or ns.Restriction() then return end
+    if ns.testing then return end
+    if ns.Restriction() then return recoverSeal() end
     local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
-    if not get then return end
+    if not get or GetTime() - sealCast < SETTLE then return end
     for _, key in ipairs(ns.SEAL_ORDER) do
         for _, id in ipairs(ns.AuraIDs(key)) do
             local aura = Call(get, id)
@@ -273,14 +317,17 @@ local function readSeal()
             end
         end
     end
+    if ns.seal and not ns.seal.unsure and sealUp() then return end        -- not shown for a moment
     setSeal(nil)
 end
 ns.ReadSeal = readSeal
 
--- Seconds left, start, duration (0 without a Seal).
+-- Seconds left, start, duration (0 without a Seal). A fourth value, true: there
+-- is one, but its time left is not known.
 function ns.SealLeft()
     local seal = ns.seal
     if not seal then return 0 end
+    if seal.unsure then return ns.SEAL_TIME, GetTime(), ns.SEAL_TIME, true end
     local left = seal.start + seal.dur - GetTime()
     if left <= 0 then
         setSeal(nil)
@@ -304,7 +351,10 @@ ns.Listen("INIT", function()
         ns.Fire("CAST_ANY", id)
         if key then
             local def = ns.SPELLS[key]
-            if def and def.seal then setSeal(key, GetTime(), ns.SEAL_TIME) end
+            if def and def.seal then
+                sealCast = GetTime()
+                setSeal(key, sealCast, ns.SEAL_TIME)
+            end
             onCast(key)
             leaveForbearance(key, id)
             ns.Fire("CAST", key, id)
@@ -325,6 +375,7 @@ ns.On("PLAYER_TARGET_CHANGED", function()
 end)
 ns.On("PLAYER_DEAD", function()
     setSeal(nil)
+    lastSeal = nil
     clearTimer("forbearance")
 end)
 

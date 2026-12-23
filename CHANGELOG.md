@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4
+
+- A blessing clicked for an ally who is out of range, dead or offline no longer goes on you: nothing is cast, and the game's "Out of range" message says why. The same for the lists, Oath of Light and cleansing, in a fight or not. The game did it by itself, with its "Auto Self Cast" option.
+- "No Seal" could show during a whole fight while your Seal was up, when the fight started right after you cast it or right after another one. Durandal now also relies on Judgement, which the game only allows with a Seal.
+
 ## 1.6.3
 
 - With the auras and blessings kept on screen in a fight, a panel that grows to the left moved aside during fights once it had been moved with the mouse, until the next /reload. It stays in its place.

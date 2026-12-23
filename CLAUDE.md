@@ -38,6 +38,8 @@ C'est le cœur de l'addon. À relire avant toute nouveauté.
 - **Lancer un sort au clic** demande un bouton sécurisé, préparé hors combat, dans un cadre à part placé en coordonnées d'écran (`Click.lua`). Le jeu l'affiche ou le cache lui-même : `[combat] hide; show`, `[combat] show; hide`, `[@party1,exists] show; hide`.
 - **Une liste au survol en combat** s'ouvre par les gestionnaires sécurisés du jeu (`SecureHandlerWrapScript`, `RegisterAutoHide`).
 - **La bénédiction ou l'aura d'un autre paladin** hors du groupe n'a pas de lanceur : ne compter que `sourceUnit == "player"`.
+- **Un sort lancé sur un allié hors de portée part sur le joueur** (option « Auto Self Cast » du jeu). Hors combat, le bouton perd son sort ; en combat, un cadre ordinaire se place devant lui et arrête le clic (`shield`, dans `Click.lua`). La portée d'un allié reste lisible en combat.
+- **Judgement exige un Sceau**, et `C_Spell.IsSpellUsable` n'est jamais caché : c'est la preuve, même en combat, qu'un Sceau est là (`ns.SealUp`). Son nom et son temps restant viennent toujours des lancers.
 - **Un personnage a un nom de famille.** `UnitName` rend le prénom et le nom séparément, mais le jeu écrit « Prénom Nom » dans `UNIT_SPELLCAST_SENT`. Ne jamais comparer les deux directement (`named`, dans `State.lua`).
 - **La largeur du panneau des bénédictions change** : groupe complet d'exemples pendant « Déplacer à la souris », rien quand le joueur est mort. Ce qui se place par rapport à lui passe par `group.KeptLeft()`, jamais par son bord gauche du moment.
 - Un changement de disposition demandé en combat attend la fin du combat (`ns.RequestRebuild`).
@@ -63,7 +65,7 @@ Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir 
 
 **Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance sur les sorts bloqués, en combat et hors combat (1.6.2), panneau qui s'étend vers la gauche en place en combat après un déplacement à la souris (1.6.3).
 
-**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : clic sur un allié hors de portée et Sceau gardé d'un combat à l'autre (1.6.4), Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 

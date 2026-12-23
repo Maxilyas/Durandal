@@ -128,6 +128,26 @@ check("hidden: not in the fight either, and its place is closed up", cells.aura.
 M.setCombat(false)
 ns.db.track.aura = "red" M.advance(1.2)
 
+-- Reported from the game: out of reach, the game casts it on the paladin instead
+local told = 0
+UIErrorsFrame = { AddMessage = function() told = told + 1 end }
+M.setCombat(true) M.advance(0.3)
+check("in reach: cast", click(cells.party2) == "spell 25290 on party2", USED)
+M.party[2].far = true M.advance(0.3)
+check("out of reach in a fight: nothing, and it is said", click(cells.party2) == nil and told == 1, tostring(USED) .. " " .. told)
+check("nor cleansing", click(cleanse.cells.party2) == nil and told == 2, tostring(USED))
+check("the others still work", click(cells.party1) ~= nil and click(cells.player) ~= nil)
+if cells.party2.button.list then
+    M.point(cells.party2.button) M.advance(0.2)
+    USED = nil
+    check("its list still opens, and gives nothing either", M.secureClick(cells.party2.button.list.buttons[1]) and USED == nil and told == 3, tostring(USED) .. " " .. told)
+    M.point(nil) M.advance(1)
+end
+M.party[2].far = nil M.advance(0.3)
+check("back in reach during the fight: cast", click(cells.party2) == "spell 25290 on party2" and click(cleanse.cells.party2) == "spell 4987 on party2", USED)
+check("nothing refused by the game", #M.blocked == 0, table.concat(M.blocked, " "))
+M.setCombat(false) M.advance(1.2)
+
 -- As a row: under each ally
 ns.db.rowLayout.group = { mode = "row", x = 150, y = -20 } ns.RequestRebuild() M.advance(1.2)
 M.setCombat(true)
