@@ -84,6 +84,16 @@ local function active(effects, keys)
     return nil
 end
 
+local function usualAura()
+    return type(ns.db.prepMemory) == "table" and ns.db.prepMemory.aura or (ns.build and ns.build.aura)
+end
+-- What stands for a kind of line in the options window, or nil without the spell.
+function group.Sample(kind)
+    if kind == "aura" then return (pick(known(ns.PALADIN_AURAS), usualAura())) end
+    if kind == "blessing" then return (pick(known(ns.BLESSINGS), usual("player"))) end
+    return known({ kind == "fury" and "righteousFury" or "oathOfLight" })[1]
+end
+
 local function followed(kind) return ns.db.track[kind] ~= "never" end
 
 local function auraLine(effects)
@@ -95,7 +105,7 @@ local function auraLine(effects)
     local key, left = active(effects, ns.PALADIN_AURAS)
     if key and seen.aura ~= key then memory.aura = key end
     seen.aura = key
-    local choice, following = pick(list, memory.aura or (ns.build and ns.build.aura))
+    local choice, following = pick(list, usualAura())
     return { choice = choice, next = following, choices = list, left = left, active = key,
         idle = key ~= nil and key == choice.value }           -- casting it again could take it off
 end

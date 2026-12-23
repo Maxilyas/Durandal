@@ -121,13 +121,9 @@ local function paint(cell)
     cell.name:SetShown(now ~= nil and ns.db.groupNames and true or false)
     if cell.tag then cell.tag:SetAlpha(now and 1 or 0) end
     if not now then return end
-    local off = now.line.quiet or cell.unsure
-    art.wash:SetShown(not off)
-    if off then art:SetBorderColor(0, 0, 0, 1) art.icon:SetVertexColor(0.45, 0.45, 0.48)
-    else art:SetBorderColor(1, 0.16, 0.14, 1) art.icon:SetVertexColor(1, 1, 1) end
+    UI.PaintMissing(art, now.line.quiet or cell.unsure)
     local texture = Click.Picture(now.line.choice)
     if texture then pcall(art.icon.SetTexture, art.icon, texture) end
-    Method(art.icon, "SetDesaturated", true)
     art.badge:SetShown(now.line.who ~= nil and not cell.unsure and ns.db.groupClass and UI.ClassIcon(art.badge.icon, group.ClassOf(now.line.who)))
     group.WriteName(cell.name, cell.line, now.line, now.state)
     if cell.unsure and cell.gone then cell.name:SetText("") end

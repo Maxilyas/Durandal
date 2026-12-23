@@ -504,19 +504,142 @@ local function offered(entry)
     return false
 end
 
--- A line of the panel: its name, then red, grey or hidden (ns.TRACKED).
-local TRACK_CHOICE = 82
-local TRACK_LABEL = SIDE - 3 * TRACK_CHOICE - 6             -- three choices end at the right edge
-local function trackLine(page, parent, kind)
+---------------------------------------------------------------------------
+-- Block: what the blessings panel follows. A card for each kind of line, with
+-- its icon as the panel shows it when the effect is missing. A click goes on
+-- to the next choice (ns.TRACKED); each dot is one of them.
+---------------------------------------------------------------------------
+local TRACK_TINT = { red = { 1.00, 0.27, 0.22 }, grey = { 0.66, 0.69, 0.74 }, never = { 0.45, 0.48, 0.54 } }
+local TRACK_TOP, TRACK_CARD, TRACK_ICON = 26, 86, 34
+
+-- A dot of a choice; "never" is a ring, on this ground. dot:Draw(size, color, ground)
+local function trackDot(frame, value)
+    local dot = { disc = C.Disc(frame, 10), hole = value == "never" and C.Disc(frame, 6, "ARTWORK", 2) or nil }
+    if dot.hole then dot.hole:SetPoint("CENTER", dot.disc, "CENTER", 0, 0) end
+    function dot:Draw(size, color, ground)
+        self.disc:SetSize(size, size)
+        self.disc:SetVertexColor(color[1], color[2], color[3])
+        if self.hole then
+            self.hole:SetShown(ground ~= nil)
+            if ground then
+                self.hole:SetSize(size - 4, size - 4)
+                self.hole:SetVertexColor(ground[1], ground[2], ground[3])
+            end
+        end
+    end
+    return dot
+end
+
+local function trackCard(parent, kind)
+    local b = CreateFrame("Button", nil, parent)
+    local choices = ns.TRACKED[kind]
+    b.kind = kind
+    b.back = C.Round(b, 7)
+    b.icon = UI.Icon(b, TRACK_ICON)
+    ns.Method(b.icon.cd, "Hide")
+    UI.Corners(b.icon)
+    b.icon:SetPoint("TOP", b, "TOP", 0, -9)
+    b.icon:EnableMouse(false)
+    b.name = C.Label(b, 11, COLORS.text, "REMINDER_" .. kind)
+    b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -6)
+    b.name:SetJustifyH("CENTER")
+    b.name:SetWordWrap(false)
+    local over = false
+    local function set(value)
+        ns.db.track[kind] = value
+        apply()
+        b.Refresh()
+    end
+    local function hover(on, value)
+        over = on
+        b.Refresh()
+        if not on then return C.HideTip() end
+        value = value or ns.db.track[kind]
+        C.Tip(b, L["REMINDER_" .. kind] .. " : " .. L["TRACK_" .. value], L["TRACK_TIP_" .. value])
+    end
+    b.dots = {}
+    for i, value in ipairs(choices) do
+        local d = CreateFrame("Button", nil, b)
+        d:SetSize(16, 18)
+        d:SetPoint("CENTER", b, "BOTTOM", (i - (#choices + 1) / 2) * 16, 13)
+        d.value, d.dot = value, trackDot(d, value)
+        d.dot.disc:SetPoint("CENTER", d, "CENTER", 0, 0)
+        d:SetScript("OnEnter", function() hover(true, value) end)
+        d:SetScript("OnLeave", function() hover(false) end)
+        d:SetScript("OnClick", function() set(value) hover(true, value) end)
+        b.dots[i] = d
+    end
+    b:SetScript("OnEnter", function() hover(true) end)
+    b:SetScript("OnLeave", function() hover(false) end)
+    b:SetScript("OnClick", function()
+        local at = 1
+        for i, value in ipairs(choices) do if value == ns.db.track[kind] then at = i end end
+        set(choices[at % #choices + 1])
+        hover(true)
+    end)
+    b.Refresh = function()
+        local value = ns.db.track[kind]
+        local hidden = value == "never"
+        local ground = over and COLORS.control or hidden and COLORS.well or COLORS.card
+        C.Fill(b.back, ground)
+        UI.PaintMissing(b.icon, value ~= "red")
+        b.icon:SetAlpha(hidden and 0.3 or 1)
+        local color = hidden and COLORS.soft or COLORS.text
+        b.name:SetTextColor(color[1], color[2], color[3])
+        for _, d in ipairs(b.dots) do
+            local on = d.value == value
+            d.dot:Draw(on and 10 or 6, on and TRACK_TINT[value] or over and COLORS.soft or COLORS.track, on and ground or nil)
+        end
+    end
+    return b
+end
+
+local function trackBlock(page, parent)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(SIDE, 28)
-    local text = C.Label(f, 12, COLORS.text, "REMINDER_" .. kind)
-    text:SetPoint("LEFT", f, "LEFT", 0, 0)
-    local choices = {}
-    for i, value in ipairs(ns.TRACKED[kind]) do choices[i] = { value, "TRACK_" .. value } end
-    local function track() return ns.db.track end
-    C.Segments(page, f, #choices * TRACK_CHOICE + 6, choices, getter(track, kind), setter(track, kind)):SetPoint("LEFT", f, "LEFT", TRACK_LABEL, 0)
+    f:SetSize(SIDE, TRACK_TOP + TRACK_CARD)
+    C.Label(f, 14, COLORS.text, "TRACK"):SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    local legend, cards = {}, {}
+    for i, value in ipairs({ "never", "grey", "red" }) do          -- from the right edge
+        local text, dot = C.Label(f, 11, COLORS.soft, "TRACK_" .. value), trackDot(f, value)
+        text:SetJustifyH("RIGHT")
+        dot:Draw(8, TRACK_TINT[value], COLORS.ground)
+        legend[i] = { text = text, dot = dot }
+    end
+    for _, kind in ipairs(ns.TRACK_ORDER) do cards[#cards + 1] = trackCard(f, kind) end
+    page:Add(function()
+        local x = 0
+        for _, one in ipairs(legend) do
+            one.text:ClearAllPoints()
+            one.text:SetPoint("TOPRIGHT", f, "TOPRIGHT", x, -3)
+            x = x - C.TextWidth(one.text, 11) - 6
+            one.dot.disc:ClearAllPoints()
+            one.dot.disc:SetPoint("RIGHT", f, "TOPRIGHT", x, -9.5)
+            x = x - 8 - 12
+        end
+        -- The cards of what the player can cast share the width.
+        local list, gap = {}, 8
+        for _, card in ipairs(cards) do
+            local sample = ns.modules.group.Sample(card.kind)
+            card:SetShown(sample ~= nil)
+            if sample then
+                card.icon:SetSpell(sample.spell)
+                list[#list + 1] = card
+            end
+        end
+        local width = (SIDE - (#list - 1) * gap) / math.max(1, #list)
+        for i, card in ipairs(list) do
+            card:SetSize(width, TRACK_CARD)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (width + gap), -TRACK_TOP)
+            card.name:SetWidth(width - 4)
+            card.Refresh()
+        end
+    end)
     return f
+end
+local function anyTracked()
+    for _, kind in ipairs(ns.TRACK_ORDER) do if ns.modules.group.Sample(kind) then return true end end
+    return false
 end
 
 local function buildPart(parent, key)
@@ -576,14 +699,7 @@ local function buildPart(parent, key)
     end
 
     if key == "group" then
-        column:Add(heading(frame, "TRACK"), 16)
-        local spellOf = { fury = "righteousFury", oath = "oathOfLight" }
-        for i, kind in ipairs(ns.TRACK_ORDER) do
-            column:Add(trackLine(page, frame, kind), i == 1 and 8 or 5, nil,
-                function() return spellOf[kind] == nil or ns.KnownSpell(spellOf[kind]) ~= nil end)
-        end
-        local help = note(frame, SIDE, "TRACK_HELP")
-        column:Add(help, 8, help.Fit)
+        column:Add(trackBlock(page, frame), 16, nil, anyTracked)
     end
 
     if key == "seal" then
