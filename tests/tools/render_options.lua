@@ -126,10 +126,10 @@ else
             { name = "Lyselle", class = "MAGE", auras = { [25290] = { M.time + 200, 3600 } } }, { name = "Tomek", class = "HUNTER", auras = {} } }
         M.player.auras[10293], M.player.auras[25290] = {}, { M.time + 2400, 3600 }
         if scene == "panel-missing" then M.player.auras[10293], M.party[1].auras[1328548] = nil, nil end
-        if scene == "panel-row" then ns.db.rowLayout.group = { mode = "row", x = 125, y = -60 } end
-        ns.db.groupCombat = scene == "fight-all"
+        if scene:find("row$") then ns.db.rowLayout.group = { mode = "row", x = 125, y = -60 } end
+        ns.db.groupCombat = scene:find("^fight%-all") ~= nil
         M.fire("SPELLS_CHANGED") M.advance(2.5)
-        if scene == "fight-all" then ns.RequestRebuild() M.advance(1.5) end
+        if ns.db.groupCombat then ns.RequestRebuild() M.advance(1.5) end
         if scene:find("^fight") then
             M.setCombat(true) M.advance(1)
             -- What the game would draw: a poison on one ally.

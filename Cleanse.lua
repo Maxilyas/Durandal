@@ -15,7 +15,7 @@ local cleanse = { key = "cleanse", cells = {} }
 ns.modules.cleanse = cleanse
 
 local FILTER = "HARMFUL|RAID"                  -- for the game: what this player can remove
-local REST, NAME_REST = 0.32, 0.6              -- opacity of a cell with nothing to remove
+local REST, SHADE, NAME_REST = 0.75, 0.5, 0.6  -- a cell with nothing to remove: opacity, darkness; opacity of its name
 local EXAMPLES = { "PALADIN", "WARRIOR", "HUNTER", "MAGE", "PRIEST" }
 local cells = cleanse.cells                    -- [unit]
 local frame
@@ -83,7 +83,8 @@ local function paint(cell, rank)
     if not cell.there then return end
     local texture = Click.Picture({ spell = cleanse.Spell() })
     if texture then pcall(cell.art.icon.SetTexture, cell.art.icon, texture) end
-    Method(cell.art.icon, "SetDesaturated", true)
+    -- In its own colours: grey, the picture of the spell looks like an empty square.
+    cell.art.icon:SetVertexColor(SHADE, SHADE, SHADE)
     cell.art.badge:SetShown(named and ns.db.groupClass and UI.ClassIcon(cell.art.badge.icon, example and EXAMPLES[rank] or group.ClassOf(cell.unit)))
     if example then
         cell.name:SetText(rank == 1 and L.GROUP_ME or L.GROUP_ALLY .. " " .. rank - 1)

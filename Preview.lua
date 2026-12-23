@@ -895,7 +895,7 @@ function PreviewMixin:Draw(view)
             -- One of them has something to remove.
             local hit = i == 2 and fighting
             paintIcon(b, { itemID = "cleanse:" .. i, texture = Preview.SpellTexture(ns.modules.cleanse.Spell()) }, size,
-                { gray = not hit, dim = hit and 1 or 0.45 })
+                { dim = hit and 1 or 0.45 })
             if hit then b.border:SetColor(0.25, 0.9, 0.35, 1) end
             b:EnableMouse(false)
             b:ClearAllPoints()

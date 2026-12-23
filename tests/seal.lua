@@ -109,6 +109,22 @@ ns.db.manaCast = false
 M.fire("UNIT_SPELLCAST_START", "player", "guid", 25292)
 check("switched off", not f.spendWindow:IsShown())
 
+-- Out of a fight the HUD is faded: not the mana bar while a spell is cast
+ns.db.manaCast = true
+local enemy = M.target
+M.target = nil M.fire("PLAYER_TARGET_CHANGED") M.advance(3)
+check("faded at rest", M.visibleAlpha(f) < 0.6, M.visibleAlpha(f))
+M.fire("UNIT_SPELLCAST_START", "player", "guid", 25292) M.advance(0.1)
+check("clear while casting", M.visibleAlpha(f) == 1 and f.spendWindow:IsShown(), M.visibleAlpha(f))
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 25292) M.advance(0.1)
+check("then faded again", M.visibleAlpha(f) < 0.6)
+ns.db.visibility = "combat" ns.Fire("VISIBILITY") M.advance(2)
+M.fire("UNIT_SPELLCAST_START", "player", "guid", 25292) M.advance(0.1)
+check("a hidden HUD stays hidden", M.visibleAlpha(f) == 0, M.visibleAlpha(f))
+M.fire("UNIT_SPELLCAST_STOP", "player", "guid", 25292)
+ns.db.visibility = "always" ns.Fire("VISIBILITY") M.advance(2)
+M.target = enemy M.fire("PLAYER_TARGET_CHANGED") M.advance(1)
+
 -- Five seconds without spending
 ns.db.manaCast = true
 M.advance(6)

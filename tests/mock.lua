@@ -97,6 +97,7 @@ function impl:GetFrameLevel() return self.__level end
 function impl:SetFrameLevel(l) assert(type(l) == "number" and l >= 0, "bad frame level") self.__level = l end
 function impl:SetAlpha(a) self.__alpha = a end
 function impl:GetAlpha() return self.__alpha end
+function impl:SetIgnoreParentAlpha(on) assert(type(on) == "boolean") self.__ownAlpha = on end
 -- M.alpha255: a client where these two opacities go from 0 to 255.
 function impl:SetAlphaFromBoolean(value, ifTrue, ifFalse)
     local chosen = reveal(value) and (ifTrue or 1) or (not reveal(value) and (ifFalse or 0)) or 0
@@ -215,6 +216,7 @@ function M.visibleAlpha(w)
             if issecretvalue(own) then hiddenValue = true end
             alpha = alpha * reveal(own)
         end
+        if rawget(w, "__ownAlpha") then return alpha end
         w = rawget(w, "__parent")
     end
     return alpha

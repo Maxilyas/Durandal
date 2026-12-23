@@ -186,6 +186,7 @@ local function lines(mark)
 end
 
 local NAME_WIDTH = 92
+local TAG = 9
 local NAME_CELL, NAME_BELOW = 48, 12             -- as a row, the names are under the icons
 local function timeText(left)
     if left == nil or left == true then return "" end
@@ -201,7 +202,8 @@ local function writeName(text, key, line, state)
         name = raw
         text:SetTextColor(classColor(line.who))
     else
-        name = ns.SpellName(ns.KnownSpell(line.active or line.choice.value))
+        -- As a row there is little room, and the picture tells which one it is.
+        name = ns.RowLayout("group").mode == "row" and L["MARK_" .. key] or ns.SpellName(ns.KnownSpell(line.active or line.choice.value))
         if state == "missing" then text:SetTextColor(1, 0.4, 0.36)
         elseif state == "off" then text:SetTextColor(0.6, 0.6, 0.62)
         else text:SetTextColor(0.92, 0.92, 0.94) end
@@ -267,10 +269,14 @@ function group.Grid(key, room)
     local stepX, stepY = size + GAP + beside, size + GAP + below
     if below > 0 then stepX = math.max(stepX, NAME_CELL + GAP) end
     local shift = below > 0 and (stepX - GAP - size) / 2 or 0
+    -- Oath of Light has a second word under its name.
+    if key == "group" and below > 0 and detached and (tonumber(layout.perLine) or 0) > 0 and ns.db.oath and ns.KnownSpell("oathOfLight") then stepY = stepY + TAG end
     if room and row then stepY = stepY + room elseif room then stepX = stepX + room end
     return { size = size, row = row, names = names, beside = beside, below = below, stepX = stepX, stepY = stepY, shift = shift,
         perLine = detached and tonumber(layout.perLine) or 0, toLeft = ns.GrowsLeft(key) }
 end
+-- As a row, two people of the same name would follow each other: the one who
+-- has Oath of Light, and the blessing of that same one. icon.tag says it.
 function group.PlaceName(text, icon, grid)
     local under = grid.below > 0
     UI.SetFont(text, under and 9 or math.max(9, math.floor(grid.size * 0.5)))
@@ -278,6 +284,15 @@ function group.PlaceName(text, icon, grid)
     if under then text:SetPoint("TOP", icon, "BOTTOM", 0, -1) else text:SetPoint("LEFT", icon, "RIGHT", 5, 0) end
     text:SetWidth(under and NAME_CELL or NAME_WIDTH - 8)
     text:SetJustifyH(under and "CENTER" or "LEFT")
+    if (icon.line or icon.unit) ~= "oath" then return end
+    if not icon.tag then
+        icon.tag = UI.Text(icon.over or icon, 8)
+        icon.tag:SetTextColor(0.75, 0.75, 0.78)
+        icon.tag:SetText(L.OATH_TAG)
+    end
+    icon.tag:ClearAllPoints()
+    icon.tag:SetPoint("TOP", text, "BOTTOM", 0, 0)
+    icon.tag:SetShown(under and grid.names)
 end
 
 function update()

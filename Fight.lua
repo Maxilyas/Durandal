@@ -117,6 +117,7 @@ local function paint(cell)
     cell.there = now ~= nil
     art:SetAlpha(now and 1 or 0)
     cell.name:SetShown(now ~= nil and ns.db.groupNames and true or false)
+    if cell.tag then cell.tag:SetAlpha(now and 1 or 0) end
     if not now then return end
     local off = now.line.off or cell.unsure
     art.wash:SetShown(not off)

@@ -230,6 +230,7 @@ function mana:Spend(id)
     local maxPower = Num(UnitPowerMax("player", MANA)) or self.max
     if not (self.enabled and ns.db.manaCast and cost and maxPower and maxPower > 0) then
         self.casting = nil
+        self:Clear(false)
         f.spendWindow:Hide()
         f.spendText:SetText("")
         return
@@ -246,6 +247,15 @@ function mana:Spend(id)
     f.landing:SetPoint("BOTTOMRIGHT", f.spend, "BOTTOMLEFT", 0, 0)
     f.spendText:SetText("-" .. cost)
     f.spendWindow:Show()
+    self:Clear(true)
+end
+-- Out of a fight the HUD is faded: this bar is fully readable during a cast,
+-- unless the whole HUD is hidden.
+function mana:Clear(on)
+    on = on and ns.HudAlpha() > 0 or false
+    if self.clear == on then return end
+    self.clear = on
+    ns.Method(self.frame, "SetIgnoreParentAlpha", on)
 end
 local RULE = 5
 function mana:Rule()

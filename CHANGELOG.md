@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+- The icons to cleanse with are darkened in their own colours: in grey, they looked like empty squares.
+- With the panel as a row, "Aura" and "Fury" are written in full instead of a cut name, and "Oath" stands under the one who has Oath of Light.
+- Out of a fight, the mana bar is fully readable while you cast, to see what the spell takes. A hidden HUD stays hidden.
+
 ## 0.2.2
 
 - Cleansing has its own page in `/durandal`: show "In combat" and click it, or use the button of the blessings panel. On or off, in the HUD, or as a row or a column of its own with its size and its place.
