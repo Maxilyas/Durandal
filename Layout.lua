@@ -71,6 +71,7 @@ local function rebuild()
     if prep and prep.Place then
         local mana = ns.modules.mana
         place("prep", prep, width, mana and mana.enabled and mana.frame or root)
+        place("group", ns.modules.group, width, mana and mana.enabled and mana.frame or root)
     end
     ns.Fire("VISIBILITY")
     ns.Fire("LAYOUT_DONE")

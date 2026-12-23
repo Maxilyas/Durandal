@@ -134,6 +134,12 @@ local function spellName(id)
 end
 ns.SpellName = spellName
 
+-- Racial abilities sit in another tab of the spellbook, which the functions
+-- above may leave out.
+local function inBook(id)
+    return C_SpellBook and C_SpellBook.IsSpellInSpellBook and Bool(Call(C_SpellBook.IsSpellInSpellBook, id)) == true
+end
+
 ns.foundByName = {}        -- spell key -> id that this file does not list (for the report)
 local keyByID = {}
 local function refreshKnown()
@@ -144,15 +150,15 @@ local function refreshKnown()
     readBook()
     for key, def in pairs(ns.SPELLS) do
         for i = #def.ids, 1, -1 do
-            if knowsID(def.ids[i]) then
+            if knowsID(def.ids[i]) or (def.racial and inBook(def.ids[i])) then
                 known[key] = def.ids[i]
                 break
             end
         end
         local name = spellName(def.ids[1])
-        local inBook = name and idByName[name]
-        if inBook and not ns.SPELL_BY_ID[inBook] then
-            known[key], byName[key], keyByID[inBook] = inBook, inBook, key
+        local listed = name and not def.racial and idByName[name]
+        if listed and not ns.SPELL_BY_ID[listed] then
+            known[key], byName[key], keyByID[listed] = listed, listed, key
         end
     end
 end
@@ -395,6 +401,7 @@ local function signature()
     for key in pairs(ns.TALENTS) do parts[#parts + 1] = key .. ":" .. tostring(ns.talents[key] or 0) end
     table.sort(parts)
     parts[#parts + 1] = ns.shield and "S" or "s"
+    parts[#parts + 1] = ns.TILE_RULES.judged() and "J" or "j"
     local items = {}
     for key, item in pairs(ns.items) do items[#items + 1] = key .. "=" .. item.itemID .. ":" .. item.spellID end
     table.sort(items)

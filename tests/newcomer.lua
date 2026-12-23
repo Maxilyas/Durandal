@@ -54,6 +54,7 @@ check("nothing invented on the HUD itself", keys("main") == "" and keys("util") 
 check("the Seal has its bar already", ns.modules.seal.frame:IsShown() and ns.modules.seal.known)
 
 -- Later, with real spells: no examples any more
+ns.db.prepMemory = { judges = true }
 for _, id in ipairs({ 20271, 679, 853, 498, 633, 1022, 19750, 26573 }) do M.player.known[id] = true end
 M.bags[118] = 2
 M.items[118] = { name = "Minor Healing Potion", spell = 439 }

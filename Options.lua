@@ -471,7 +471,7 @@ end
 ---------------------------------------------------------------------------
 local SIZE_RANGE = {
     buffs = { 14, 40 }, tiles = { 20, 56 }, seal = { 10, 32 }, mana = { 8, 32 }, swing = { 3, 14 },
-    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, prep = { 16, 40 },
+    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, prep = { 16, 40 }, group = { 16, 40 },
 }
 local MAX_PER_LINE = 20
 local PREP = { "blessing", "aura", "fury", "oil" }
@@ -484,11 +484,12 @@ local PART_SWITCHES = {
     seal = { { "ALERTS", { "GLOW_missing", glow, "missing" }, { "GLOW_expiring", glow, "expiring" } } },
     mana = {
         { "ALERTS", { "MANA_LOW", db, "manaLowGlow" } },
-        { "DETAILS", { "MANA_TEXT", db, "manaText" }, { "MANA_COST", db, "manaCost" } },
+        { "DETAILS", { "MANA_TEXT", db, "manaText" }, { "MANA_CAST", db, "manaCast" }, { "MANA_RULE", db, "manaRule" },
+            { "MANA_COST", db, "manaCost" } },
     },
-    main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } },
-        { "GLOW_forgotten", glow, "forgotten", { "divineFavor", "swiftJudgement" } } } },
+    main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
     util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } } },
+    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" } } },
 }
 -- An alert about spells is only offered to who knows one of them.
 local function offered(entry)
@@ -535,15 +536,27 @@ local function buildPart(parent, key)
     end
 
     if key == "prep" then
-        column:Add(heading(frame, "PREP_WHAT"), 16)
+        -- Blessing and aura: here only without the panel, which shows them.
+        local function alone() return not ns.db.modules.group end
+        column:Add(heading(frame, "PREP_WHAT"), 16, nil, alone)
         local function prep() return ns.db.prep end
-        for _, kind in ipairs({ "blessing", "aura", "fury" }) do
-            column:Add(C.SwitchLine(page, frame, SIDE, "PREP_" .. kind, getter(prep, kind), setter(prep, kind)), 6)
+        for _, kind in ipairs({ "blessing", "aura" }) do
+            column:Add(C.SwitchLine(page, frame, SIDE, "PREP_" .. kind, getter(prep, kind), setter(prep, kind)), 6, nil, alone)
         end
+        local panel = note(frame, SIDE, "PREP_PANEL")
+        column:Add(panel, 12, panel.Fit, function() return ns.db.modules.group end)
         column:Add(heading(frame, "OILS"), 16)
         local when = { { "always", "WHEN_always" }, { "instance", "WHEN_instance" }, { "never", "WHEN_never" } }
         column:Add(C.Segments(page, frame, SIDE, when, getter(db, "oils"), setter(db, "oils")), 8)
         local help = note(frame, SIDE, "OILS_HELP")
+        column:Add(help, 8, help.Fit)
+    end
+
+    if key == "group" then
+        column:Add(heading(frame, "FURY"), 16)
+        column:Add(C.Segments(page, frame, SIDE, { { "auto", "FURY_auto" }, { "always", "WHEN_always" }, { "never", "WHEN_never" } },
+            getter(db, "fury"), setter(db, "fury")), 8)
+        local help = note(frame, SIDE, "FURY_HELP")
         column:Add(help, 8, help.Fit)
     end
 
@@ -584,16 +597,16 @@ local function buildPart(parent, key)
             end, "%d"), 14, nil, function() return ns.ReminderPlace("trinket") ~= nil end)
     end
 
-    if key == "main" or key == "util" or key == "items" or key == "prep" then
+    if key == "main" or key == "util" or key == "items" or key == "prep" or key == "group" then
         column:Add(placeBlock(page, frame, key), 16)
-        local help = note(frame, SIDE, key == "prep" and "REMINDERS_MOVE" or "PLACE_HELP")
-        column:Add(help, 8, help.Fit, function() return key == "prep" or ns.RowLayout(key).mode ~= "stack" end)
+        local help = note(frame, SIDE, key == "prep" and "REMINDERS_MOVE" or key == "group" and "GROUP_MOVE" or "PLACE_HELP")
+        column:Add(help, 8, help.Fit, function() return key == "prep" or key == "group" or ns.RowLayout(key).mode ~= "stack" end)
         column:Add(C.Stepper(page, frame, SIDE,
             function() return ns.RowLayout(key).mode == "column" and L.PER_COLUMN or L.PER_LINE end,
             function() return tonumber(ns.RowLayout(key).perLine) or 0 end,
             function(v) ns.RowLayout(key).perLine = v apply() end, 0, MAX_PER_LINE,
             function(v) return v > 0 and tostring(v) or L.AUTO end), 10, nil,
-            function() return key ~= "prep" or ns.RowLayout(key).mode ~= "stack" end)
+            function() return (key ~= "prep" and key ~= "group") or ns.RowLayout(key).mode ~= "stack" end)
     end
 
     if key == "prep" then
@@ -923,9 +936,9 @@ end
 ---------------------------------------------------------------------------
 local MODELS = {
     { key = "essential", on = { tiles = true, seal = true, mana = true } },
-    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, prep = true, trinket = true } },
+    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, group = true, prep = true, trinket = true } },
     { key = "full", on = { buffs = true, tiles = true, seal = true, mana = true, swing = true, main = true, util = true,
-        items = true, castbar = true, prep = true, trinket = true } },
+        items = true, castbar = true, group = true, prep = true, trinket = true } },
 }
 
 local function currentModel()

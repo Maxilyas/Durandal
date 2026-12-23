@@ -41,6 +41,7 @@ local CHOICES = {
     visibility = set({ "always", "target", "combat" }),
     auraMode = set({ "auto", "native", "model" }),
     oils = set({ "always", "instance", "never" }),
+    fury = set({ "auto", "always", "never" }),
     trinkets = set({ "always", "instance" }),
     theme = set(ns.THEME_ORDER),
     glowColor = set(UI.HIGHLIGHT_ORDER),
@@ -306,9 +307,10 @@ function ns.ImportSettings(text)
 
     local db = ns.db
     local previous, language, trinkets, prep = ns.ExportSettings(), db.language, db.trinketMemory, db.prepMemory
+    local blessings = db.classBlessings
     for key in pairs(db) do db[key] = nil end
     for key, value in pairs(fresh) do db[key] = value end
     db.language, db.welcomed, db.previous = language, true, previous
-    db.trinketMemory, db.prepMemory = trinkets, prep
+    db.trinketMemory, db.prepMemory, db.classBlessings = trinkets, prep, blessings
     return true
 end

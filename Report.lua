@@ -93,6 +93,19 @@ function ns.Report()
     put("")
     local mana = ns.modules.mana
     put("mana " .. tostring(mana.max) .. "  attack cost " .. tostring(mana.cost) .. "  reserve " .. tostring(mana.reserve))
+    put("weapon type " .. tostring(ns.WeaponType()) .. "  " .. ns.WeaponReport())
+    -- What is in the bags that can be used: an oil missing from the list shows here.
+    local bags, useful = C_Container, {}
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        for slot = 1, bags and Num(Call(bags.GetContainerNumSlots, bag)) or 0 do
+            local id = Num(Call(bags.GetContainerItemID, bag, slot))
+            if id and ns.ItemSpell(id) then useful[id] = true end
+        end
+    end
+    local items = {}
+    for id in pairs(useful) do items[#items + 1] = id .. " " .. ns.trinkets.Name(id) end
+    table.sort(items)
+    put("usable items: " .. table.concat(items, ", "))
     if #recorded > 0 then
         put("")
         put("RECORDED")

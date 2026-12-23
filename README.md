@@ -9,12 +9,13 @@ A Paladin HUD for **World of Warcraft: Forever** (1.60.x). It reads your talents
 ## What it shows
 
 - **Your Seal**, with the time it has left. Orange 5 seconds before the end, red when you fight without one.
-- **Your mana**, with a gold mark: the mana to keep for your next heals (3 by default). Attack while you are above it.
+- **Your mana**, with a gold mark: the mana to keep for your next heals (3 by default). Attack while you are above it. While you cast, the bar shows what the spell will take; a thin line shows the 5 seconds before mana comes back in full.
 - **What to follow**: Judgement on the target, Holy Shield, Light's Vigil, and the stacks of Vengeance, Reckoning, Redoubt or your stored Seals, depending on your talents.
-- **Your rotation**, with your main attack lit when it is ready, and Hammer of Wrath or Exorcism when they can be used.
+- **Your rotation**, with your best attack that is ready lit, one at a time, and Hammer of Wrath or Exorcism when they can be used.
 - **Hammer of Justice** lit when the target casts.
 - Control, defence and emergency spells, trinkets, potions, swing timer.
-- **Before a fight**, what you are missing: a blessing, an aura, Righteous Fury for a tank, an oil on the weapon. One click does it, and the mouse over it lists the other choices.
+- **Your blessings**, out of combat: your aura, Righteous Fury if you use it, and the blessing *you* gave to each ally, with its time left and who has Oath of Light. One click gives it, and the mouse over it lists the other choices.
+- **Before a fight**, an oil or a stone missing on the weapon, and a used trinket to change, with a click too.
 
 Everything can be moved, resized, hidden or sorted in a window that shows the HUD as you change it: `/durandal`.
 
@@ -39,10 +40,10 @@ In combat, Forever hides mana, effects and cooldown numbers from addons. Duranda
 Durandal affiche l'essentiel du Paladin et s'adapte à vos talents : Sacré, Sacré hybride, Protection ou Vindicte.
 
 - **Votre Sceau** et le temps qu'il lui reste : orange 5 secondes avant la fin, rouge si vous combattez sans.
-- **Votre mana**, avec un repère doré : ce qu'il faut garder pour vos prochains soins. Attaquez tant que vous êtes au-dessus.
+- **Votre mana**, avec un repère doré : ce qu'il faut garder pour vos prochains soins. Attaquez tant que vous êtes au-dessus. Pendant une incantation, la barre montre ce que le sort va coûter.
 - **Vos effets à suivre** : Jugement sur la cible, Bouclier sacré, et les charges de vos talents.
-- **Votre rotation**, avec votre attaque principale allumée quand elle est prête.
-- **Avant le combat**, ce qui vous manque : bénédiction, aura, Fureur vertueuse pour un tank, huile sur l'arme. Un clic suffit, et la souris dessus montre les autres choix.
+- **Votre rotation**, avec votre meilleure attaque prête allumée, une seule à la fois.
+- **Vos bénédictions**, hors combat : votre aura, Fureur vertueuse si vous vous en servez, et la bénédiction que *vous* avez mise à chaque allié. Un clic la met, et la souris dessus montre les autres choix.
 
 `/durandal` ouvre les réglages, `/durandal report` donne un texte à copier si quelque chose manque.
 

@@ -221,44 +221,15 @@ local function glowFor(key, cdState, usable, look)
     if key == "hammerOfWrath" or key == "exorcism" then
         -- Usable: a target low on health, a demon or an undead.
         return glow.execute and usable == true and look == "ready" and state.combat and state.hostile
-    elseif ns.build and key == ns.build.attack then
-        -- Only when it can be pressed: in range, with the mana for it.
-        return glow.attack and look == "ready" and state.combat and state.hostile
+    end
+    -- The first attack of the build that is ready, and only when it can be
+    -- pressed: in range, with the mana for it.
+    if not (glow.attack and look == "ready" and state.combat and state.hostile) then return false end
+    for _, attack in ipairs(ns.build and ns.build.attacks or {}) do
+        if attack == key then return true end
+        if ns.SpellReady(attack) then return false end
     end
     return false
-end
-
--- A big cooldown that has been ready for a while in this fight: a soft and
--- steady halo in the theme's colour, quieter than every other alert.
-local FORGOTTEN_AFTER = 8         -- seconds
-local fightStart
-local function updateForgotten(icon, key, cdState)
-    if cdState ~= "ready" then
-        icon.readySince = nil
-    elseif not icon.readySince then
-        icon.readySince = GetTime()
-    end
-    local state = ns.state
-    local on = ns.db.glow.forgotten and icon.readySince and fightStart and state.combat and state.hostile
-        and ns.TimerLeft(key) <= 0
-        and GetTime() - math.max(icon.readySince, fightStart) >= FORGOTTEN_AFTER
-    local halo = icon.reminder
-    if not on then
-        if halo then halo:Hide() end
-        return
-    end
-    if not halo then
-        halo = CreateFrame("Frame", nil, icon.over)
-        halo:SetAllPoints(icon)
-        halo:SetFrameLevel(icon.over:GetFrameLevel() + 1)
-        halo:SetAlpha(0.6)
-        halo.halo = UI.Halo(halo, icon)
-        icon.reminder = halo
-    end
-    local spread = UI.HaloSize(icon.iconSize or 32)
-    halo.halo:Layout(math.max(3, math.floor(spread * 0.7 + 0.5)), 1)
-    halo.halo:Paint(UI.ThemeAccent())
-    halo:Show()
 end
 
 -- Hammer of Justice while the target casts: a red halo, always red whatever the highlight
@@ -326,11 +297,17 @@ local function updateIcon(icon, force)
         icon:SetBorderColor(0, 0, 0, 1)
     end
 
+    if ns.TAUNTS[key] then
+        local taunts = ns.seal and ns.seal.key == "sealOfFury" or false
+        if taunts ~= icon.taunts then
+            icon.taunts = taunts
+            icon.label:SetText(taunts and ns.L.TAUNT or "")
+        end
+    end
     if key == ns.INTERRUPT then
         local state = ns.state
         updateInterrupt(icon, ns.db.glow.interrupt and cdState == "ready" and state.targetCasting and state.hostile)
     end
-    if ns.BIG_COOLDOWNS[key] then updateForgotten(icon, key, cdState) end
     local on, gr, gg, gb = glowFor(key, cdState, usable, look)
     if on then
         icon:SetGlow(true, gr, gg, gb)
@@ -381,6 +358,7 @@ local function acquire(row, poolKey, entry)
     if entry.item then setItemTexture(icon, entry.item) end
     icon.cdState = nil
     icon.look = nil
+    icon.taunts = nil
     return icon
 end
 
@@ -576,8 +554,8 @@ ns.Listen("INIT", function()
         end
     end)
     ns.Listen("TARGET_CAST", function() updateAll(false) end)
+    ns.Listen("SEAL", function() updateAll(false) end)
     ns.Listen("COMBAT", function(inCombat)
-        fightStart = inCombat and GetTime() or nil
         updateAll(true)
     end)
     ns.Listen("TARGET", function() updateAll(false) end)

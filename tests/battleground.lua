@@ -47,6 +47,8 @@ local function leaveMatch()
     M.advance(3)
 end
 
+DurandalCharDB = DurandalCharDB or {}
+DurandalCharDB.prepMemory = { judges = true }        -- judges with a Seal that stays on the target
 M.fire("PLAYER_LOGIN")
 M.advance(1)
 

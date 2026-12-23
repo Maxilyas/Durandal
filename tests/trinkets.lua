@@ -7,7 +7,7 @@ local M = MOCK
 for _, id in ipairs({ 20271, 10333, 25291, 10293, 20930 }) do M.player.known[id] = true end
 M.player.talents = { [1311606] = 1 }
 M.player.auras = { }
-DurandalCharDB = { welcomed = true }
+DurandalCharDB = { welcomed = true, modules = { group = false } }
 
 local AOE, STEROID, BADGE, JUSTICE, CARROT, OTHER = 101, 102, 103, 104, 11122, 105
 M.items[AOE] = { name = "Storm", spell = 9101, trinket = true, level = 60 }

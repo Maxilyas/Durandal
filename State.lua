@@ -105,9 +105,59 @@ local function onCast(key)
     end
 end
 
--- Holy Shock on the ally under Light's Vigil uses it up.
+---------------------------------------------------------------------------
+-- The player's own effects on someone: { [spell key] = seconds left, or true
+-- without an end }, or false when the game hides them. An effect from another
+-- paladin is not one: the game then names another caster, or none at all.
+---------------------------------------------------------------------------
+local MAX_EFFECTS = 40
+function ns.MyEffects(unit)
+    local get = C_UnitAuras and C_UnitAuras.GetBuffDataByIndex
+    if not get or ns.Restriction() then return false end
+    local out = {}
+    for i = 1, MAX_EFFECTS do
+        local aura = Call(get, unit, i)
+        if IsSecret(aura) then return false end
+        if type(aura) ~= "table" then break end
+        local id = Num(aura.spellId)
+        if not id or IsSecret(aura.sourceUnit) then return false end
+        local key = ns.SpellKey(id)
+        if key and aura.sourceUnit == "player" then
+            local ends = Num(aura.expirationTime)
+            out[key] = (not ends or ends <= 0) and true or math.max(0, ends - GetTime())
+        end
+    end
+    return out
+end
+
+-- Who a heal goes to: the target when it is an ally, else the player. nil when
+-- the game hides it (inside instances).
+local function healed()
+    if not state.hasTarget or state.hostile then return "player" end
+    return ns.TargetGUID()
+end
+
+-- Light's Vigil: used up by Holy Shock on the ally who has it. Divine Favor:
+-- by the next Holy Light, Flash of Light or Holy Shock.
+local vigilOn
+local FAVORED = { holyLight = true, flashOfLight = true, holyShock = true }
+local WITHOUT = 8                 -- Judgements in a row that left nothing: the tile goes away
+local plain = 0
 ns.Listen("CAST", function(key)
-    if key == "holyShock" and not state.hostile then clearTimer("vigil") end
+    if key == "lightsVigil" then
+        vigilOn = healed()
+    elseif key == "holyShock" and not state.hostile then
+        local on = healed()
+        if on == nil or vigilOn == nil or on == vigilOn then clearTimer("vigil") end
+    elseif key == "judgement" and ns.seal then
+        -- Does this player judge with a Seal that leaves something?
+        if type(ns.db.prepMemory) ~= "table" then ns.db.prepMemory = {} end
+        local memory, before = ns.db.prepMemory, ns.db.prepMemory.judges
+        if ns.LASTING_JUDGEMENT[ns.seal.key] then memory.judges, plain = true, 0 else plain = plain + 1 end
+        if plain >= WITHOUT then memory.judges = nil end
+        if memory.judges ~= before then ns.QueueLoadoutCheck() end
+    end
+    if FAVORED[key] then clearTimer("divineFavor") end
 end)
 
 ---------------------------------------------------------------------------

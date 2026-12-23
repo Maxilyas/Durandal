@@ -95,6 +95,7 @@ M.advance(5)
 check("welcome page opens by itself for a new character", DurandalOptions ~= nil and DurandalOptions:IsShown()
     and byText(ns.L.MODEL_essential) ~= nil)
 ns.db.scale = 1.25
+ns.db.prepMemory = { judges = true }
 press(find(function(f) return rawget(f, "model") == "essential" end), "essential model")
 local on = {}
 for key, value in pairs(ns.db.modules) do if value then on[#on + 1] = key end end
@@ -121,7 +122,7 @@ SlashCmdList["DURANDAL"]("")
 M.advance(0.1)
 
 -- Preview ----------------------------------------------------------------------------
-for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket" }) do
+for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket", "group" }) do
     pressPart(key)
     check("part " .. key .. " opens its settings", byText ~= nil and part(key).mark:IsShown() and (function()
         for _, f in ipairs(M.frames) do
@@ -421,10 +422,7 @@ local function offers(key)
     for _, f in ipairs(M.frames) do if f.__kind == "FontString" and f.__text == ns.L[key] and visible(f) then return true end end
     return false
 end
-check("no alert for cooldowns never learnt", offers("GLOW_attack") and offers("GLOW_execute") and not offers("GLOW_forgotten"))
-M.player.known[20216] = true
-M.fire("SPELLS_CHANGED") M.advance(1)
-check("once it is known", offers("GLOW_forgotten"))
+check("the alerts of the row", offers("GLOW_attack") and offers("GLOW_execute"))
 
 -- No setting lost: press everything, and see which settings can change ---------------------
 local changed = {}
@@ -463,10 +461,15 @@ end
 for _, page in ipairs({ "hud", "look", "more" }) do
     press(find(function(f) return rawget(f, "value") == page end), page)
     if page == "hud" then
-        for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket" }) do
+        for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket", "group" }) do
             pressPart(key)
             touchAll()
         end
+        -- Without the panel, the reminders have more to set.
+        ns.db.modules.group = false ns.RequestRebuild() M.advance(0.1)
+        pressPart("prep")
+        touchAll()
+        ns.db.modules.group = true ns.RequestRebuild() M.advance(0.1)
     else
         touchAll()
     end

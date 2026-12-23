@@ -342,12 +342,10 @@ function PreviewMixin:Look(partKey, item, index, count)
     elseif partKey == "buffs" then
         if combat then look.text = tostring(SAMPLE_TIMES[index] or 9) else look.dim, look.gray = 0.4, true end
     elseif combat then
-        if ns.build and key == ns.build.attack and glow.attack or key == "hammerOfWrath" and glow.execute then
+        if ns.build and key == ns.build.attacks[1] and glow.attack or key == "hammerOfWrath" and glow.execute then
             look.halo = { UI.HighlightColor() }
         elseif key == ns.INTERRUPT and glow.interrupt then
             look.halo = RED
-        elseif ns.BIG_COOLDOWNS[key] and glow.forgotten and self:Lit(partKey) then
-            look.halo, look.soft = { UI.ThemeAccent() }, true
         elseif index % 3 == 2 and self:Lit(partKey) then
             look.dim, look.text = 0.35, tostring(SAMPLE_TIMES[index] or 9)
         end
@@ -460,6 +458,18 @@ function PreviewMixin:DrawMana(part, width, height)
         mark:SetSize(1, math.max(1, height - 2))
         mark:SetPoint("TOPLEFT", part, "TOPLEFT", 1 + (width - 2) * math.min(1, cost / maxPower), -1)
         mark:SetShown(cost > 0 and cost < maxPower)
+    end
+    -- In combat: a heal being cast.
+    local casting = view.state == "combat" and not view.calm and db.manaCast and self:Lit("mana")
+    local cost = module:HealCost() or maxPower * 0.12
+    for field, wide in pairs({ spend = (width - 2) * math.min(share, cost / maxPower), landing = 1.5 }) do
+        local piece = barTexture(part, field, UI.WHITE, "ARTWORK", 3)
+        if field == "spend" then piece:SetVertexColor(0.03, 0.04, 0.09, 0.62) else piece:SetVertexColor(1, 1, 1, 0.95) end
+        piece:ClearAllPoints()
+        piece:SetSize(math.max(1, wide), math.max(1, height - 2))
+        local right = 1 + (width - 2) * share - (field == "landing" and (width - 2) * math.min(share, cost / maxPower) or 0)
+        piece:SetPoint("TOPRIGHT", part, "TOPLEFT", right, -1)
+        piece:SetShown(casting and true or false)
     end
     if not part.lowFrame then
         part.lowFrame = CreateFrame("Frame", nil, part)
@@ -839,6 +849,68 @@ function PreviewMixin:Draw(view)
                 apart[#apart + 1] = { x = layout.x, y = layout.y, w = w, h = h, place = putBlock }
             else
                 putBlock(-width / 2 - 8 - w, -(manaY or 0) - sizes.mana / 2 + size / 2)
+            end
+        end
+    end
+
+    -- Right of the mana bar, or where it was moved: the blessings panel, with
+    -- two allies.
+    if wanted("group") then
+        local part, size, layout = self:Part("group"), sizes.group, ns.RowLayout("group")
+        local resting = view.state ~= "combat" or view.calm
+        local row = layout.mode == "row"
+        -- The names only while it is being set: they would make the whole smaller.
+        local names = db.groupNames and not row and view.selected == "group"
+        local examples, icons = ns.modules.group.Examples(), {}
+        part.names = part.names or {}
+        for _, text in ipairs(part.names) do text:Hide() end
+        for _, key in ipairs({ "aura", "fury", "player", "party1", "party2" }) do
+            local line = examples[key]
+            if line then
+                local b = nextIcon(self, part)
+                paintIcon(b, { itemID = "group:" .. key, texture = ns.Click.Picture(line.choice) }, size,
+                    { gray = not resting, dim = resting and 1 or 0.45 })
+                b:EnableMouse(false)
+                icons[#icons + 1] = b
+                if names then
+                    local text = part.names[#icons]
+                    if not text then
+                        text = UI.Text(part, 11)
+                        text:SetJustifyH("LEFT")
+                        text:SetWordWrap(false)
+                        part.names[#icons] = text
+                    end
+                    text:ClearAllPoints()
+                    text:SetPoint("LEFT", b, "RIGHT", 5, 0)
+                    text:SetWidth(70)
+                    UI.SetFont(text, math.max(9, math.floor(size * 0.5)))
+                    text:SetText(line.text or ns.SpellName(line.choice.spell) or "")
+                    text:SetAlpha(resting and 1 or 0.45)
+                    text:Show()
+                end
+            end
+        end
+        if #icons > 0 then
+            local perLine = layout.mode ~= "stack" and perLineOf(layout) or 0
+            if perLine == 0 then perLine = #icons end
+            local columns, lines, reach = 0, 0, names and 78 or 0
+            for i, b in ipairs(icons) do
+                local along, across = (i - 1) % perLine, math.floor((i - 1) / perLine)
+                local column, line = across, along
+                if row then column, line = along, across end
+                columns, lines = math.max(columns, column + 1), math.max(lines, line + 1)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", part, "TOPLEFT", column * (size + 3 + reach), -line * (size + 3))
+            end
+            local w, h = columns * (size + 3 + reach) - 3, lines * (size + 3) - 3
+            if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
+                apart[#apart + 1] = { x = layout.x, y = layout.y, w = w, h = h, place = function(px, py)
+                    self:Put(part, px, py, w, h)
+                    finish(part)
+                end }
+            else
+                self:Put(part, width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2, w, h)
+                finish(part)
             end
         end
     end

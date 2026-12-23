@@ -70,9 +70,10 @@ local function updateTip(f, current, maxPower)
     mount:SetAlpha((c and m and c > 0 and c < m) and 1 or 0)
 end
 
--- What the game says a spell costs.
-local function spellCost(key)
-    local id = key and ns.KnownSpell(key)
+-- What the game says a spell costs, by id. Hidden in combat: every rank of
+-- the spellbook is read beforehand (healers also cast the lower ones).
+local costByID = {}
+local function readCost(id)
     local getCost = C_Spell and C_Spell.GetSpellPowerCost
     if not (id and getCost) then return nil end
     local costs = Call(getCost, id)
@@ -80,11 +81,16 @@ local function spellCost(key)
     for _, entry in ipairs(costs) do
         if type(entry) == "table" then
             local kind, cost = Num(entry.type), Num(entry.cost)
-            if cost and cost > 0 and (kind == nil or kind == MANA) then return cost end
+            if cost and cost > 0 and (kind == nil or kind == MANA) then
+                costByID[id] = cost
+                return cost
+            end
         end
     end
     return nil
 end
+local function costOf(id) return readCost(id) or costByID[id] end
+local function spellCost(key) return costOf(key and ns.KnownSpell(key)) end
 
 local function placeTick(tick, cost, maxPower, innerWidth)
     if not cost or not maxPower or maxPower <= 0 or cost >= maxPower then
@@ -163,6 +169,34 @@ ns.Listen("INIT", function()
     f.reserveTick:SetColorTexture(1, 0.82, 0.25, 0.85)
     f.reserveTick:SetWidth(1)
 
+    -- The spell being cast: the end of the bar that it will take, up to a
+    -- line where the mana will stand, and the number. Hung on the end of the
+    -- fill, whose place the game keeps to itself in combat, and cut at the
+    -- edges of the bar.
+    local window = CreateFrame("Frame", nil, f)
+    window:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    window:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    window:SetFrameLevel(f.bar:GetFrameLevel() + 1)
+    ns.Method(window, "SetClipsChildren", true)
+    f.spend = window:CreateTexture(nil, "ARTWORK", nil, 2)
+    f.spend:SetColorTexture(0.03, 0.04, 0.09, 0.62)
+    f.landing = window:CreateTexture(nil, "ARTWORK", nil, 3)
+    f.landing:SetColorTexture(1, 1, 1, 0.95)
+    f.landing:SetWidth(1.5)
+    f.spendText = UI.Text(f.over, 10)
+    f.spendText:SetPoint("RIGHT", f, "RIGHT", -4, 0)
+    f.spendText:SetTextColor(1, 0.62, 0.40)
+    window:Hide()
+    f.spendWindow = window
+
+    -- The five-second rule: mana comes back in full only 5 seconds after the
+    -- last spell that cost some. A thin line at the bottom fills up meanwhile.
+    f.rule = f.over:CreateTexture(nil, "OVERLAY", nil, 4)
+    f.rule:SetColorTexture(0.62, 0.86, 1, 0.95)
+    f.rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+    f.rule:SetHeight(2)
+    f.rule:Hide()
+
     local low = CreateFrame("Frame", nil, f)
     low:SetAllPoints(f)
     low:SetFrameLevel(f:GetFrameLevel() + 6)
@@ -173,10 +207,65 @@ ns.Listen("INIT", function()
     low:Hide()
     ns.Listen("COMBAT", gateLowGlow)
 
+    ns.OnUnit("UNIT_SPELLCAST_START", "player", function(_, _, spellID) mana:Spend(Num(spellID)) end)
+    for _, event in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+        ns.OnUnit(event, "player", function(_, _, spellID)
+            -- Another spell failing during this one changes nothing.
+            if mana.casting and (Num(spellID) == nil or Num(spellID) == mana.casting) then mana:Spend(nil) end
+        end)
+    end
+    ns.Listen("CAST_ANY", function(id)
+        if costOf(id) then mana.spentAt = GetTime() end
+    end)
+    ns.EachFrame("fiveSeconds", function() mana:Rule() end)
     ns.Listen("POWER", updateMana)
     ns.Listen("MAXPOWER", function() ns.QueueLoadoutCheck() updateMana() end)
     ns.Every(0.1, "mana", updateMana)
 end)
+
+-- The spell being cast (nil: none).
+function mana:Spend(id)
+    local f = self.frame
+    local cost = id and costOf(id)
+    local maxPower = Num(UnitPowerMax("player", MANA)) or self.max
+    if not (self.enabled and ns.db.manaCast and cost and maxPower and maxPower > 0) then
+        self.casting = nil
+        f.spendWindow:Hide()
+        f.spendText:SetText("")
+        return
+    end
+    self.casting = id
+    local fill = f.bar:GetStatusBarTexture()
+    local width = math.max(1, (self.innerWidth or 1) * math.min(1, cost / maxPower))
+    f.spend:ClearAllPoints()
+    f.spend:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+    f.spend:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+    f.spend:SetWidth(width)
+    f.landing:ClearAllPoints()
+    f.landing:SetPoint("TOPRIGHT", f.spend, "TOPLEFT", 0, 0)
+    f.landing:SetPoint("BOTTOMRIGHT", f.spend, "BOTTOMLEFT", 0, 0)
+    f.spendText:SetText("-" .. cost)
+    f.spendWindow:Show()
+end
+local RULE = 5
+function mana:Rule()
+    local f, at = self.frame, self.spentAt
+    if not f or not at then return end
+    local share = (GetTime() - at) / RULE
+    if share >= 1 or not self.enabled or not ns.db.manaRule then
+        f.rule:Hide()
+        self.spentAt = nil
+        return
+    end
+    f.rule:SetWidth(math.max(1, (self.innerWidth or 1) * share))
+    f.rule:Show()
+end
+
+-- Read while the game lets it: at each layout.
+local function readCosts()
+    if ns.Restriction() then return end
+    for _, item in ipairs(ns.book) do if not item.passive then readCost(item.id) end end
+end
 
 -- Called by the layout (out of combat). Returns the height taken.
 function mana:Place(width)
@@ -204,6 +293,9 @@ function mana:Place(width)
 
     self.innerWidth = width - 2
     self.shownCosts = nil
+    readCosts()
+    UI.SetFont(f.spendText, math.max(8, math.floor(height * 0.62)))
+    self:Spend(self.casting)
     self:RefreshTicks()
     updateMana()
     return height
@@ -211,11 +303,13 @@ end
 
 -- The mana worth keeping: ns.db.reserve casts of the healing spell of the build.
 function mana:Reserve()
-    local spell = ns.build and ns.build.heal
+    local spell = ns.build and not ns.build.tank and ns.build.heal
     local cost, casts = spellCost(spell), ns.db.reserve or 0
     if not cost or casts <= 0 then return nil end
     return cost * casts, spell
 end
+
+function mana:HealCost() return spellCost(ns.build and ns.build.heal) end
 
 function mana:RefreshTicks()
     local f = self.frame
@@ -226,7 +320,11 @@ function mana:RefreshTicks()
         f.reserveTick:Hide()
         return
     end
-    local cost = ns.db.manaCost and spellCost(ns.build and ns.build.attack) or nil
+    local cost = nil
+    for _, key in ipairs(ns.db.manaCost and ns.build and ns.build.cost or {}) do
+        local one = spellCost(key)
+        if one then cost = (cost or 0) + one end
+    end
     local reserve = self:Reserve()
     local signature = tostring(cost) .. "/" .. tostring(reserve) .. "/" .. tostring(maxPower)
     if signature == self.shownCosts then return end

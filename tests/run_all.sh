@@ -28,6 +28,7 @@ for build in vigil shockadin protection retEcho retribution levelling native ins
 done
 run "Seal, mana, alerts, report" "$T/seal.lua" "$T" "$A"
 run "before a fight" "$T/prep.lua" "$T" "$A"
+run "blessings panel" "$T/group.lua" "$T" "$A"
 run "trinket to change" "$T/trinkets.lua" "$T" "$A"
 run "login in combat" "$T/combatlogin.lua" "$T" "$A"
 run "aura fallback" "$T/fallback.lua" "$T" "$A"

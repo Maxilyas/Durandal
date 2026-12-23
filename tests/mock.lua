@@ -474,11 +474,17 @@ function GetLocale() return M.locale or "enUS" end
 function GetBuildInfo() return "1.60.1", "71542", "Dec 18 2026", 16001 end
 function InCombatLockdown() return M.combat end
 function UnitAffectingCombat() return M.combat end
-function UnitClass() return "Paladin", M.player.class, 2 end
+-- M.party = { { name, class, auras = {}, dead, offline, far }, ... }
+M.party = {}
+local function ally(unit) return M.party[tonumber(tostring(unit):match("^party(%d)$") or "")] end
+function UnitClass(unit) local a = ally(unit) if a then return a.class, a.class, 1 end return "Paladin", M.player.class, 2 end
+function UnitName(unit) local a = ally(unit) if a then return S(a.name) end return "Someone" end
+function UnitIsConnected(unit) local a = ally(unit) return not (a and a.offline) end
+RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 } }
 function UnitLevel() return M.player.level end
-function UnitExists(unit) return unit == "player" or (unit == "target" and M.target ~= nil) end
+function UnitExists(unit) return unit == "player" or (unit == "target" and M.target ~= nil) or ally(unit) ~= nil end
 function UnitCanAttack(_, unit) return unit == "target" and M.target ~= nil and M.target.hostile or false end
-function UnitIsDeadOrGhost() return M.player.dead or false end
+function UnitIsDeadOrGhost(unit) local a = ally(unit) if a then return a.dead or false end return M.player.dead or false end
 function UnitGUID(unit)
     if unit == "target" and M.target then
         if M.instance then return M.secret(M.target.guid) end
@@ -532,7 +538,7 @@ C_RestrictedActions = {
 }
 function IsInInstance() if M.restricted then return true, "pvp" end return false, "none" end
 local function auraData(id, a)
-    return { spellId = id, name = "Spell" .. id, expirationTime = a[1] or 0, duration = a[2] or 0, sourceUnit = a[3] or "player", applications = a[4] or 0 }
+    return { spellId = id, name = "Spell" .. id, expirationTime = a[1] or 0, duration = a[2] or 0, sourceUnit = (a[3] ~= "nobody") and (a[3] or "player") or nil, applications = a[4] or 0 }
 end
 local function auraAt(list, index)
     local ids = {}
@@ -547,7 +553,11 @@ C_UnitAuras = {
         if a and (not a[1] or a[1] > M.time) then return auraData(id, a) end
         return nil
     end,
-    GetBuffDataByIndex = function(unit, index) if M.combat or unit ~= "player" then return nil end return auraAt(M.player.auras, index) end,
+    GetBuffDataByIndex = function(unit, index)
+        if M.combat or M.restricted then return nil end
+        local a = ally(unit)
+        return auraAt(a and (a.auras or {}) or unit == "player" and M.player.auras or nil, index)
+    end,
     GetDebuffDataByIndex = function(unit, index) if M.combat or unit ~= "target" then return nil end return auraAt(M.target and M.target.auras, index) end,
 }
 C_CVar = { GetCVar = function() return "0" end }
@@ -665,6 +675,7 @@ local function bookList()
 end
 C_SpellBook = {
     IsSpellKnown = function(id) return M.player.known[id] or false end,
+    IsSpellInSpellBook = function(id) return M.player.racials and M.player.racials[id] or false end,
     GetNumSpellBookSkillLines = function() return 1 end,
     GetSpellBookSkillLineInfo = function() return { name = "Paladin", itemIndexOffset = 0, numSpellBookItems = #bookList() } end,
     GetSpellBookItemInfo = function(index)
@@ -733,7 +744,7 @@ C_Spell = {
         return { { type = 0, cost = S(cost) } }
     end,
     IsSpellUsable = function(id) if M.noPower then return false, true end return not (M.unusable and M.unusable[id]), false end,
-    IsSpellInRange = function() return not M.outOfRange end,
+    IsSpellInRange = function(_, unit) local a = M.party[tonumber(tostring(unit):match("^party(%d)$") or "")] if a then return not a.far end return not M.outOfRange end,
     GetSpellCooldown = function(id)
         local cd = M.cooldowns[id]
         local active = cd ~= nil and (cd[1] + cd[2] > M.time)

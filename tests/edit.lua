@@ -52,6 +52,8 @@ local function drag(frame, x, y)
     M.advance(0.2)
 end
 
+DurandalCharDB = DurandalCharDB or {}
+DurandalCharDB.prepMemory = { judges = true }        -- judges with a Seal that stays on the target
 M.fire("PLAYER_LOGIN")
 M.advance(1)
 print("main: " .. keys("main") .. " | util: " .. keys("util") .. " | tiles: " .. tileKeys())

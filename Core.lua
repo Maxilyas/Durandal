@@ -233,10 +233,13 @@ ns.defaults = {
         util = true,            -- utility icons
         items = true,           -- trinkets, potions, bandages, healthstones
         castbar = true,         -- target cast + interrupt alert
-        prep = true,            -- before a fight: blessing, aura, Righteous Fury, oil
+        group = true,           -- blessings panel: aura, Righteous Fury, own blessing on each ally
+        prep = true,            -- before a fight: oil (and the above without the panel)
         trinket = true,         -- the same: trinket to change
     },
-    prep = { blessing = true, aura = true, fury = true },       -- which of them (oils: below)
+    prep = { blessing = true, aura = true },       -- which of them, without the panel
+    fury = "auto",              -- Righteous Fury: "auto" (a tank, or whoever uses it) | "always" | "never"
+    groupNames = true,          -- names beside the icons of the panel
     oils = "always",            -- weapon oils and stones: "always" | "instance" | "never"
     trinkets = "always",        -- trinket to change: "always" | "instance"
     -- Where the player put each reminder ("blessing", "aura", "trinket"...),
@@ -244,15 +247,17 @@ ns.defaults = {
     -- { row = "free", x, y, size } (as for the spells).
     reminderPlaces = {},
     sizes = {
-        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, prep = 22,
+        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, prep = 22, group = 22,
     },
     -- Where the icon rows go: "stack" (inside the HUD, the default), or
     -- detached as a "row" or a "column" whose top-left corner sits at x, y
     -- from the HUD's top centre (nil until first moved: beside the HUD).
     -- perLine: icons per line, or per column (0 = automatic).
-    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" } },
+    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" }, group = { mode = "stack" } },
     manaText = true,
     manaCost = true,            -- mark the cost of the main attack
+    manaCast = true,            -- show what the spell being cast will take
+    manaRule = true,            -- the five-second rule
     reserve = 3,                -- mark the mana of this many heals (0 = no mark)
     manaLowGlow = true,
     lowMana = 0.2,
@@ -262,7 +267,6 @@ ns.defaults = {
         attack = true,          -- the main attack of the build is ready
         execute = true,         -- Hammer of Wrath and Exorcism, when they can be used
         missing = true, expiring = true, interrupt = true,
-        forgotten = false,      -- big cooldowns left unused in a fight
     },
     glowColor = "gold",         -- highlight colour: see Widgets.HIGHLIGHTS, or "theme"
     glowSize = 1.0,             -- halo size multiplier

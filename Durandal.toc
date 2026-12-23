@@ -25,7 +25,9 @@ Icons.lua
 Auras.lua
 CastBar.lua
 Trinkets.lua
+Click.lua
 Reminders.lua
+Group.lua
 Layout.lua
 Edit.lua
 Share.lua

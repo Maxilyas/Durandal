@@ -5,6 +5,7 @@ dofile(TESTDIR .. "/boot.lua")
 local M, check = MOCK, BOOT.check
 BOOT.setup("shockadin")
 local ns = BOOT.load()
+DurandalCharDB.modules = { group = false }        -- without the blessings panel, the reminders show all
 M.weaponTypes = { [12345] = 4 }                  -- a mace
 M.player.coatings = {}
 M.fire("PLAYER_LOGIN")
@@ -37,7 +38,7 @@ M.onUse = function(kind, id, where)
         for _, oil in ipairs(ns.OILS) do if oil.item == id then M.player.coatings = { [0] = { { 2, oil.enchant, 1800000 } } } end end
     end
 end
-local function click(kind, which) USED = nil return prep.buttons[kind] and M.secureClick(prep.buttons[kind], which) and USED end
+local function click(kind, which) USED = nil return mark(kind).button and M.secureClick(mark(kind).button, which) and USED end
 
 expect("nothing on: a blessing and an aura", "blessing aura")
 check("no Righteous Fury for a healer", not ns.ReminderOn("fury"))
@@ -47,8 +48,8 @@ expect("done", "")
 buff(WISDOM, 200)
 expect("five minutes before the end: orange", "blessing!")
 M.player.auras = {}
-buff(KINGS, 3000, "party1") buff(DEVOTION, nil, "party1")
-expect("a blessing from another paladin is one; an aura of theirs is not mine", "aura")
+buff(KINGS, 3000, "nobody") buff(DEVOTION, nil, "party1")
+expect("a blessing or an aura from another paladin is not mine", "blessing aura")
 M.player.auras = { }
 buff(MIGHT, 3000) buff(RETRIBUTION)
 expect("the player blesses with something else", "")
@@ -63,14 +64,24 @@ check("the oil on the main hand", click("oil") == "item 20749 on 16", USED)
 expect("then not", "aura")
 M.player.coatings = { [0] = { { 1, 1900, 0 } } }
 expect("a permanent enchantment is not an oil", "aura oil")
+M.player.coatings = { [0] = { { 0, 803 } } }
+expect("whatever the game calls it", "aura oil")
+M.player.coatings = nil
+expect("no answer at all for a bare weapon", "aura oil")
+M.bags = { [3824] = 6 }
+expect("Shadow Oil, seen in the author's bags", "aura oil")
+check("offered", mark("oil").choice.item == 3824)
+M.bags = { [20749] = 3, [12404] = 5, [12643] = 4 }
+M.player.coatings = {}
+missing()
 
 -- The list under the mouse
-M.point(prep.buttons.oil)
-local list = prep.list
+M.point(mark("oil").button)
+local list = ns.Click.list
 local function shown() local out = {} for _, b in ipairs(list.buttons) do if b.__shown then out[#out + 1] = b.action end end return table.concat(out, " ") end
 check("the oil and the stone that fits a mace", list and list:IsShown() and shown() == "item:20749 item:12643", list and shown())
-M.point(prep.buttons.aura)
-check("every aura known", shown() == "spell:10293 spell:10301 spell:19746", shown())
+M.point(mark("aura").button)
+check("every aura known", shown() == "spell:10293@player spell:10301@player spell:19746@player", shown())
 M.point(list.buttons[3])
 USED = nil M.secureClick(list.buttons[3])
 check("one click on the one wanted", USED == "spell 19746 on player" and not list:IsShown(), USED)
@@ -78,7 +89,7 @@ M.point(nil)
 M.player.auras = {}
 missing()
 check("and it is the usual one", mark("aura").choice.value == "concentrationAura")
-M.point(prep.buttons.blessing)
+M.point(mark("blessing").button)
 USED = nil M.secureClick(list.buttons[3], "RightButton")
 check("right click: chosen, not cast", USED == nil and mark("blessing").choice.value == "blessingOfKings")
 M.point(nil) M.advance(1)
@@ -117,7 +128,7 @@ expect("done", "blessing aura oil")
 -- Moved with the mouse
 ns.db.locked = false ns.Fire("LOCK", false) M.advance(0.1)
 local handle = ns.Edit.RowHandles.prep
-check("a handle, and no click meanwhile", handle and handle:IsShown() and not prep.buttons.blessing:IsShown())
+check("a handle, and no click meanwhile", handle and handle:IsShown() and not mark("blessing").button:IsShown())
 local function drag(f, x, y) M.cursor.x, M.cursor.y = x, y f.__scripts.OnDragStart(f) f.__scripts.OnDragStop(f) M.advance(0.2) end
 drag(mark("aura"), 700, 300)
 check("one icon on its own", ns.ReminderPlace("aura") ~= nil and ns.ReminderPlace("blessing") == nil)
@@ -126,7 +137,7 @@ drag(mark("oil"), x, y + 14)
 check("another one before the rest", ns.ReminderOrder()[1] == "oil", table.concat(ns.ReminderOrder(), " "))
 ns.db.locked = true ns.Fire("LOCK", true) M.advance(0.1)
 missing()
-local bx = prep.buttons.aura:GetCenter()
+local bx = mark("aura").button:GetCenter()
 check("its button follows", math.abs(bx - 700) < 1, bx)
 local text = ns.ExportSettings()
 ns.db.reminderPlaces = {}

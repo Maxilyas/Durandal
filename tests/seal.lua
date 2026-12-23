@@ -47,8 +47,10 @@ check("lost on death", ns.seal == nil)
 -- What a Judgement leaves -----------------------------------------------------------
 cast("sealOfRighteousness") cast("judgement")
 check("Righteousness leaves nothing on the target", ns.TimerLeft("judgement") == 0)
+check("so no tile for it", not ns.TileShown("judgement"))
 cast("sealOfWisdom") cast("judgement")
 check("Wisdom does, for 40 seconds", near(ns.TimerLeft("judgement"), 40))
+check("and its tile comes, for who judges with it", ns.TileShown("judgement"))
 M.target = { hostile = true, guid = "Creature-2" }
 M.fire("PLAYER_TARGET_CHANGED")
 check("not on another target", ns.TimerLeft("judgement") == 0)
@@ -63,9 +65,9 @@ M.fire("SPELL_UPDATE_USABLE") M.advance(0.2)
 check("Hammer of Wrath can be used: lit", lit("hammerOfWrath") and not lit("exorcism"))
 M.cooldowns[20930] = { M.time, 10 }
 cast("holyShock")
-check("Holy Shock on cooldown: off", not lit("holyShock"))
+check("Holy Shock on cooldown: off, Judgement next", not lit("holyShock") and lit("judgement"))
 M.advance(11)
-check("then lit again", lit("holyShock"))
+check("then lit again, and alone", lit("holyShock") and not lit("judgement"))
 ns.db.glow.attack = false M.fire("SPELL_UPDATE_USABLE") M.advance(0.2)
 check("switched off", not lit("holyShock"))
 ns.db.glow.attack = true
@@ -87,10 +89,65 @@ check("no reserve, no mark", not mana.frame.reserveTick:IsShown() and mana.frame
 ns.db.reserve, ns.db.manaCost = 5, false ns.RequestRebuild() M.advance(0.1)
 check("five heals", mana.reserve == 700 and not mana.frame.costTick:IsShown())
 
+-- The spell being cast
+ns.db.manaCast = true
+M.fire("UNIT_SPELLCAST_START", "player", "guid", 25292) M.advance(0.1)
+local f = mana.frame
+check("Holy Light: the end of the bar it will take", f.spendWindow:IsShown() and near(f.spend.__w, 226 * 660 / 3000) and f.spendText.__text == "-660", f.spend.__w)
+check("hung on the end of the fill", f.spend.__points[1][2] == f.bar:GetStatusBarTexture() and f.spend.__points[1][1] == "TOPRIGHT")
+M.fire("UNIT_SPELLCAST_FAILED", "player", "guid", 20271)
+check("another spell refused meanwhile: still there", f.spendWindow:IsShown())
+M.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "guid", 25292)
+check("interrupted: gone", not f.spendWindow:IsShown() and f.spendText.__text == "")
+M.setCombat(true)
+M.fire("UNIT_SPELLCAST_START", "player", "guid", 19943) M.advance(0.1)
+check("known in combat too, where the game hides the cost", f.spendWindow:IsShown() and f.spendText.__text == "-140", f.spendText.__text)
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 19943)
+check("cast: gone", not f.spendWindow:IsShown())
+M.setCombat(false) M.advance(1)
+ns.db.manaCast = false
+M.fire("UNIT_SPELLCAST_START", "player", "guid", 25292)
+check("switched off", not f.spendWindow:IsShown())
+
+-- Five seconds without spending
+ns.db.manaCast = true
+M.advance(6)
+check("nothing after five seconds", not f.rule:IsShown())
+cast("holyStrike") M.advance(2)
+check("the line fills up after a spell that costs mana", f.rule:IsShown() and near(f.rule.__w / 226, 0.43), f.rule.__w)
+cast("holyStrike")
+check("and starts again with the next one", f.rule.__w < 40, f.rule.__w)
+M.advance(5)
+check("gone when mana comes back in full", not f.rule:IsShown())
+
+-- Seal of Fury: Judgement is the taunt
+BOOT.know({ 20423 }) M.fire("SPELLS_CHANGED") M.advance(1)
+cast("sealOfFury")
+check("said on its icon", icon("judgement").label.__text == ns.L.TAUNT)
+cast("sealOfWisdom")
+check("not with another Seal", icon("judgement").label.__text == "")
+
+-- Light's Vigil stays until Holy Shock goes to the one who has it
+BOOT.know({ 1311595 }) M.fire("SPELLS_CHANGED") M.advance(1)
+M.target = { hostile = false, guid = "Player-7" } M.fire("PLAYER_TARGET_CHANGED")
+cast("lightsVigil")
+M.target = { hostile = false, guid = "Player-8" } M.fire("PLAYER_TARGET_CHANGED")
+cast("holyShock")
+check("Holy Shock on someone else: still there", ns.TimerLeft("vigil") > 20)
+M.target = { hostile = false, guid = "Player-7" } M.fire("PLAYER_TARGET_CHANGED")
+cast("holyShock")
+check("on that ally: used", ns.TimerLeft("vigil") == 0)
+M.target = nil M.fire("PLAYER_TARGET_CHANGED")
+
 -- A rank that the addon does not list is found by its name ---------------------------------
 M.book = { { "Spell1311606", 999001, "Rank 9" }, { "Spell20271", 20271, "" } }
 M.fire("SPELLS_CHANGED") M.advance(1)
 check("found in the spellbook", ns.known.holyShock == 999001 and ns.SpellKey(999001) == "holyShock", ns.known.holyShock)
+
+-- Racial abilities, in their own tab of the spellbook
+M.player.racials = { [1259718] = true, [20600] = true }
+M.fire("SPELLS_CHANGED") M.advance(1)
+check("Will to Survive with the utilities, Perception only if ticked", icon("willToSurvive") ~= nil and icon("perception") == nil and ns.known.perception ~= nil)
 
 -- The report ----------------------------------------------------------------------------------
 M.player.auras = { [20217] = { M.time + 3000, 3600 } }

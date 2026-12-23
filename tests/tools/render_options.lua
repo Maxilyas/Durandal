@@ -120,7 +120,12 @@ else
         ns.seal = { key = "sealOfRighteousness", start = M.time - 8, dur = 30 }
         M.player.auras[20293] = { M.time + 22, 30 }
         M.advance(2.5)
-        M.point(ns.modules.prep.buttons[os.getenv("DURANDAL_KIND") or "blessing"])
+        know({ 1328548 })
+        M.party = { { name = "Brannor", class = "WARRIOR", auras = { [20217] = { M.time + 3100, 3600 }, [1328548] = { M.time + 3000, 3600 } } },
+            { name = "Lyselle", class = "MAGE", auras = { [25290] = { M.time + 200, 3600 } } }, { name = "Tomek", class = "PALADIN", auras = {} } }
+        M.player.auras[10293], M.player.auras[25780], M.player.auras[25290] = {}, { M.time + 1500, 1800 }, { M.time + 2400, 3600 }
+        M.fire("SPELLS_CHANGED") M.advance(2.5)
+        M.point(ns.modules.group.marks[os.getenv("DURANDAL_KIND") or "party1"].button)
         M.advance(0.1)
     elseif scene == "trinket-first" then
         ns.PutReminder("trinket", "blessing")
@@ -131,6 +136,7 @@ else
         ns.RequestRebuild() clickPart("prep") clickValue("rest")
     elseif scene == "prep" then ns.trinkets.Skip(18820) clickPart("prep") clickValue("rest")
     elseif scene == "seal" then clickPart("seal")
+    elseif scene == "group" then know({ 1328548 }) M.fire("SPELLS_CHANGED") M.advance(1) clickPart("group") clickValue("rest")
     elseif scene == "mana" then clickPart("mana")
     elseif scene == "report" then SlashCmdList["DURANDAL"]("report")
     elseif scene == "look" then clickValue("look")
@@ -274,10 +280,10 @@ local function visit(f, level, alpha, clip)
 end
 if scene == "list" then                      -- the HUD itself, the mouse over a reminder
     -- Placed by screen coordinates on the mock's screen, narrower than this one.
-    local point = ns.modules.prep.list.__points[1]
+    local point = ns.Click.list.__points[1]
     point[4] = point[4] + (UIParent.__w - 1024) / 2
     visit(ns.root, 1, 1, nil)
-    visit(ns.modules.prep.holder, 60, 1, nil)
+    visit(ns.Click.holder, 60, 1, nil)
 else
     visit(DurandalOptions, 1, 1, nil)
 end
@@ -288,7 +294,7 @@ table.sort(pieces, function(a, b)
     return a.index < b.index
 end)
 local l, b, w, h = M.rect(DurandalOptions)
-if scene == "list" then l, b, w, h = M.rect(ns.root) l, b, w, h = l - 140, b - 40, w + 180, h + 160 end
+if scene == "list" then l, b, w, h = M.rect(ns.root) l, b, w, h = l - 60, b - 60, w + 260, h + 100 end
 io.write(string.format('{"window":[%.2f,%.2f,%.2f,%.2f],"pieces":[\n', l, b, w, h))
 for i, p in ipairs(pieces) do io.write(p.out, i < #pieces and ",\n" or "\n") end
 io.write("]}\n")
