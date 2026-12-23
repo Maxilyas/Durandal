@@ -27,6 +27,7 @@ for build in vigil shockadin protection retEcho retribution levelling native ins
 done
 run "Seal, mana, alerts, report" "$T/seal.lua" "$T" "$A"
 run "stopping a cast" "$T/interrupt.lua" "$T" "$A"
+run "Forbearance" "$T/forbearance.lua" "$T" "$A"
 run "before a fight" "$T/prep.lua" "$T" "$A"
 run "allies to cleanse" "$T/cleanse.lua" "$T" "$A"
 run "auras and blessings in a fight" "$T/fight.lua" "$T" "$A"

@@ -548,7 +548,7 @@ AuraContainerSortMethod = { Default = 0, Expiration = 4, ExpirationOnly = 5 }
 -- known[spell id] = true; talents[spell id] = rank; auras[spell id] = { ends (nil:
 -- never), duration, source, stacks }; shield: worn in the off hand.
 M.player = { class = "PALADIN", level = 60, mana = 3000, maxMana = 3000, mounted = false,
-    known = {}, talents = {}, auras = {}, mainHand = 12345, shield = false }
+    known = {}, talents = {}, auras = {}, debuffs = {}, mainHand = 12345, shield = false }
 M.target = nil               -- { hostile = true, guid = "Creature-1", cast = nil }
 M.cooldowns = {}             -- spellID -> { start, duration }
 M.instance = false
@@ -583,6 +583,7 @@ function UnitLevel() return M.player.level end
 M.plates = {}
 local function plate(unit) return M.plates[tonumber(tostring(unit):match("^nameplate(%d+)$") or "")] end
 function UnitExists(unit) return unit == "player" or (unit == "target" and M.target ~= nil) or ally(unit) ~= nil or plate(unit) ~= nil end
+function UnitCanAssist(_, unit) return unit == "target" and M.target ~= nil and not M.target.hostile and not M.target.dead end
 function UnitCanAttack(_, unit) return plate(unit) ~= nil or unit == "target" and M.target ~= nil and M.target.hostile or false end
 function UnitThreatSituation(unit, enemy)
     local threat = enemy == "target" and M.target and M.target.threat or plate(enemy)
@@ -591,7 +592,7 @@ function UnitThreatSituation(unit, enemy)
     return value
 end
 function UnitIsUnit(a, b)
-    local same = a == b or (b == "target" and plate(a) and plate(a).target) or false
+    local same = a == b or (b == "target" and plate(a) and plate(a).target) or (a == "target" and b == "player" and M.target and M.target.me) or false
     if M.instance then return M.secret(same) end
     return same
 end
@@ -663,7 +664,7 @@ end
 C_UnitAuras = {
     GetPlayerAuraBySpellID = function(id)
         if M.combat or M.restricted then return nil end
-        local a = M.player.auras[id]
+        local a = M.player.auras[id] or M.player.debuffs[id]
         if a and (not a[1] or a[1] > M.time) then return auraData(id, a) end
         return nil
     end,
@@ -907,8 +908,10 @@ function M.setCombat(on)
     for _, frame in ipairs(M.drivers) do frame.__shown = (frame.__rule == "[combat] show; hide") == on end
     M.fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 end
-function M.cast(id, cooldown)
+-- name: who the spell is for, as the game says it when it is sent.
+function M.cast(id, cooldown, name)
     if cooldown then M.cooldowns[id] = { M.time, cooldown } end
+    if name then M.fire("UNIT_SPELLCAST_SENT", "player", name, "castguid", id) end
     M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "castguid", id)
     M.fire("SPELL_UPDATE_COOLDOWN")
 end

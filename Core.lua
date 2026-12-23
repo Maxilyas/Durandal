@@ -245,6 +245,7 @@ ns.defaults = {
     groupClass = true,          -- and the class, in a corner of the icon
     oath = true,                -- its line for Oath of Light
     groupCombat = false,        -- the panel stays in a fight
+    forbearance = false,        -- its time left, on the spells it blocks
     swap = "auto",              -- when to change Seal; which one stores: "auto" (weapon speed) | "command" | "righteousness" | "never"
     threat = "auto",            -- for whom: "auto" (a tank) | "always"
     oils = "always",            -- weapon oils and stones: "always" | "instance" | "never"

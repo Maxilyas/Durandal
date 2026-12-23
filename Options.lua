@@ -490,7 +490,8 @@ local PART_SWITCHES = {
             { "MANA_COST", db, "manaCost" } },
     },
     main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
-    util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } } },
+    util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } },
+        { "DETAILS", { "FORBEARANCE", db, "forbearance", { "divineShield", "divineProtection", "templarsBulwark", "blessingOfProtection" } } } },
     group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" }, { "GROUP_OATH", db, "oath", { "oathOfLight" } } },
         { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" } } },
 }

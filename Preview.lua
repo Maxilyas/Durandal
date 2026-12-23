@@ -346,6 +346,8 @@ function PreviewMixin:Look(partKey, item, index, count)
             look.halo = { UI.HighlightColor() }
         elseif key == ns.INTERRUPT and glow.interrupt then
             look.halo = RED
+        elseif ns.db.forbearance and ns.FORBEARANCE.spells[key] and key ~= "divineShield" and self:Lit(partKey) then
+            look.dim, look.text, look.edge = 0.35, "42", UI.COLORS.blocked      -- as after a Divine Shield
         elseif index % 3 == 2 and self:Lit(partKey) then
             look.dim, look.text = 0.35, tostring(SAMPLE_TIMES[index] or 9)
         end

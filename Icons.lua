@@ -206,6 +206,10 @@ end
 
 local function feedSweep(icon, id, state, start, duration)
     local cd = icon.cd
+    if state == "blocked" then
+        icon:SetCooldownNumbers(start, duration)
+        return
+    end
     if state ~= "cooling" then
         ns.Method(cd, "Clear")
         return
@@ -276,8 +280,17 @@ local function updateIcon(icon, force)
     local key, id, def = icon.key, icon.spellID, icon.def
     local cdState, start, duration = cooldownState(key, id, def)
 
-    if cdState ~= icon.cdState or force then
-        icon.cdState = cdState
+    -- Forbearance: its own time left, unless the cooldown ends later.
+    local since
+    if ns.db.forbearance then
+        local left, from, length = ns.ForbearanceLeft(key)
+        if left > 0 and (cdState ~= "cooling" or (start and start + duration < from + length)) then
+            cdState, start, duration, since = "blocked", from, length, from
+        end
+    end
+
+    if cdState ~= icon.cdState or since ~= icon.since or force then
+        icon.cdState, icon.since = cdState, since
         feedSweep(icon, id, cdState, start, duration)
     end
 
@@ -288,7 +301,7 @@ local function updateIcon(icon, force)
     end
 
     local look = "ready"
-    if cdState == "cooling" then
+    if cdState == "cooling" or cdState == "blocked" then
         look = "cooling"
     elseif cdState == "hold" then
         look = "ready"
@@ -305,6 +318,9 @@ local function updateIcon(icon, force)
     local r, g, b = UI.ThemeAccent()
     if cdState == "hold" then
         icon:SetBorderColor(r, g, b, 1)
+    elseif cdState == "blocked" then
+        local c = UI.COLORS.blocked
+        icon:SetBorderColor(c[1], c[2], c[3], 1)
     elseif look == "ready" then
         icon:SetBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
     else
@@ -370,7 +386,7 @@ local function acquire(row, poolKey, entry)
     icon.label:SetText("")
     icon.iconTexture = nil
     if entry.item then setItemTexture(icon, entry.item) end
-    icon.cdState = nil
+    icon.cdState, icon.since = nil, nil
     icon.look = nil
     icon.taunts = nil
     return icon
