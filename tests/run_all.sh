@@ -1,0 +1,45 @@
+#!/bin/sh
+# Runs every offline test of the addon against the mock client (Lua 5.1).
+# Usage: sh tests/run_all.sh        Exit code 0 = everything passed.
+T="$(cd "$(dirname "$0")" && pwd)"
+A="$(dirname "$T")"
+LUA="${LUA:-lua5.1}"
+failed=0
+
+run() {
+    name="$1"; shift
+    if out="$("$LUA" "$@" 2>&1)"; then
+        echo "ok    $name"
+    else
+        echo "FAIL  $name"
+        echo "$out" | grep -vE '^ +ok ' | sed 's/^/      /'
+        failed=1
+    fi
+}
+
+for f in "$A"/*.lua; do
+    if command -v luac5.1 >/dev/null 2>&1; then
+        luac5.1 -p "$f" || failed=1
+    fi
+done
+
+for build in vigil shockadin protection retEcho retribution levelling native instance french warrior; do
+    run "build $build" "$T/builds.lua" "$T" "$A" "$build"
+done
+run "Seal, mana, alerts, report" "$T/seal.lua" "$T" "$A"
+run "before a fight" "$T/prep.lua" "$T" "$A"
+run "trinket to change" "$T/trinkets.lua" "$T" "$A"
+run "login in combat" "$T/combatlogin.lua" "$T" "$A"
+run "aura fallback" "$T/fallback.lua" "$T" "$A"
+run "edit mode, key labels" "$T/edit.lua" "$T" "$A"
+run "key labels (game buttons)" "$T/keys.lua" "$T" "$A" buttons
+run "key labels (slot numbers)" "$T/keys.lua" "$T" "$A" slots
+run "options window" "$T/options.lua" "$T" "$A"
+run "level 1 paladin" "$T/newcomer.lua" "$T" "$A"
+run "settings as a text" "$T/share.lua" "$T" "$A"
+run "trinkets, detached rows" "$T/rows.lua" "$T" "$A"
+run "battleground (entered from the world)" "$T/battleground.lua" "$T" "$A" enter
+run "battleground (interface loaded in the match)" "$T/battleground.lua" "$T" "$A" reload
+
+if [ "$failed" -eq 0 ]; then echo "All tests passed."; else echo "Some tests FAILED."; fi
+exit "$failed"

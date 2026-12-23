@@ -1,0 +1,35 @@
+## Interface: 16001
+## Title: |cfff5d76eDurandal|r - Paladin HUD
+## Notes: Paladin HUD for WoW Forever: Seal, mana with a healing reserve, Judgement, procs, cooldowns and one-click reminders, adapted to your talents.
+## Notes-frFR: HUD Paladin pour WoW Forever : Sceau, mana avec réserve de soins, Jugement, déclenchements, recharges et rappels au clic, adapté à vos talents.
+## Author: Maxilyas
+## Version: @project-version@
+## X-License: MIT
+## IconTexture: Interface\Icons\Spell_Holy_HolyBolt
+## Category: Combat
+## Category-frFR: Combat
+## SavedVariables: DurandalDB
+## SavedVariablesPerCharacter: DurandalCharDB
+## OptionalDeps: Blizzard_AuraContainer
+
+Core.lua
+Locale.lua
+Data.lua
+Talents.lua
+State.lua
+Binds.lua
+Widgets.lua
+Resource.lua
+Swing.lua
+Icons.lua
+Auras.lua
+CastBar.lua
+Trinkets.lua
+Reminders.lua
+Layout.lua
+Edit.lua
+Share.lua
+Controls.lua
+Preview.lua
+Report.lua
+Options.lua

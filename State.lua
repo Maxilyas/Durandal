@@ -1,0 +1,220 @@
+-- Durandal: live state that the game lets an addon read, plus a record of the
+-- player's own casts. The target and the spell ids of the player's casts are
+-- readable in combat on Forever; mana and auras are not. The cast record feeds
+-- a timer model used for the active Seal, for the alert rules, and for every
+-- effect when the game's own aura display is unavailable.
+local _, ns = ...
+
+local Call, Num, Bool, IsSecret = ns.Call, ns.Num, ns.Bool, ns.IsSecret
+local GetTime = GetTime
+
+local state = {
+    combat = false,
+    hasTarget = false,
+    hostile = false,
+    mounted = false,
+    targetCasting = false,
+    castProtected = nil, -- the target's cast cannot be interrupted (maybe a secret)
+}
+ns.state = state
+
+---------------------------------------------------------------------------
+-- Target, mount
+---------------------------------------------------------------------------
+local function updateTarget()
+    local exists = Bool(Call(UnitExists, "target")) == true
+    local hostile = false
+    if exists then
+        local dead = Bool(Call(UnitIsDeadOrGhost, "target")) == true
+        hostile = (Bool(Call(UnitCanAttack, "player", "target")) == true) and not dead
+    end
+    if exists ~= state.hasTarget or hostile ~= state.hostile then
+        state.hasTarget = exists
+        state.hostile = hostile
+        ns.Fire("TARGET_STATE", exists, hostile)
+    end
+end
+
+local function updateMounted()
+    local mounted = (IsMounted and Bool(Call(IsMounted)) == true) or false
+    if mounted ~= state.mounted then
+        state.mounted = mounted
+        ns.Fire("VISIBILITY")
+    end
+end
+
+-- Readable GUID of the target, or nil (hidden inside instances).
+function ns.TargetGUID()
+    local guid = Call(UnitGUID, "target")
+    if IsSecret(guid) then return nil end
+    return guid
+end
+
+---------------------------------------------------------------------------
+-- Timer model: timers[key] = { start, dur, guid } from the player's casts.
+---------------------------------------------------------------------------
+local timers = {}
+ns.timers = timers
+
+local function startTimer(key, duration)
+    local def = ns.AURAS[key]
+    local guid = nil
+    if def and def.unit == "target" then guid = ns.TargetGUID() or false end
+    timers[key] = { start = GetTime(), dur = duration, guid = guid }
+    ns.Fire("TIMER", key)
+end
+
+local function clearTimer(key)
+    if timers[key] then
+        timers[key] = nil
+        ns.Fire("TIMER", key)
+    end
+end
+ns.ClearTimer = clearTimer
+
+-- Remaining seconds of a modelled aura on the current target / the player.
+-- Returns remaining, start, duration (0 when not running).
+function ns.TimerLeft(key)
+    local t = timers[key]
+    if not t then return 0 end
+    local left = t.start + t.dur - GetTime()
+    if left <= 0 then
+        timers[key] = nil
+        return 0
+    end
+    if t.guid ~= nil then
+        -- A target aura: only for the unit it was cast on.
+        local guid = ns.TargetGUID()
+        if t.guid == false then
+            if t.stale then return 0 end       -- unknown unit and the target changed since
+        elseif guid ~= t.guid then
+            return 0
+        end
+    end
+    return left, t.start, t.dur
+end
+
+local function onCast(key)
+    local T = ns.talents
+    for auraKey, def in pairs(ns.AURAS) do
+        if def.cast == key and def.dur and (not def.talent or (T[def.talent] or 0) > 0) then
+            local duration = def.dur
+            if type(duration) == "function" then duration = duration(T) end
+            if duration then startTimer(auraKey, duration) elseif def.unit == "target" then clearTimer(auraKey) end
+        end
+    end
+end
+
+-- Holy Shock on the ally under Light's Vigil uses it up.
+ns.Listen("CAST", function(key)
+    if key == "holyShock" and not state.hostile then clearTimer("vigil") end
+end)
+
+---------------------------------------------------------------------------
+-- The active Seal. Judgement leaves it in place on Forever; another Seal, its
+-- end or death takes it off. In combat it is known from the player's casts;
+-- out of combat the game shows the buff itself, which corrects the record.
+-- ns.seal = { key, start, dur } or nil.
+---------------------------------------------------------------------------
+local function setSeal(key, start, duration)
+    local before = ns.seal
+    if not key then
+        if before then ns.seal = nil ns.Fire("SEAL") end
+        return
+    end
+    if before and before.key == key and math.abs(before.start - start) < 0.5 then return end
+    ns.seal = { key = key, start = start, dur = duration }
+    ns.Fire("SEAL")
+end
+
+local function readSeal()
+    if ns.testing or ns.Restriction() then return end
+    local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    if not get then return end
+    for _, key in ipairs(ns.SEAL_ORDER) do
+        for _, id in ipairs(ns.AuraIDs(key)) do
+            local aura = Call(get, id)
+            if type(aura) == "table" then
+                local ends, duration = Num(aura.expirationTime), Num(aura.duration)
+                if ends and duration and duration > 0 then
+                    setSeal(key, ends - duration, duration)
+                else
+                    setSeal(key, ns.seal and ns.seal.key == key and ns.seal.start or GetTime(), ns.SEAL_TIME)
+                end
+                return
+            end
+        end
+    end
+    setSeal(nil)
+end
+ns.ReadSeal = readSeal
+
+-- Seconds left, start, duration (0 without a Seal).
+function ns.SealLeft()
+    local seal = ns.seal
+    if not seal then return 0 end
+    local left = seal.start + seal.dur - GetTime()
+    if left <= 0 then
+        setSeal(nil)
+        return 0
+    end
+    return left, seal.start, seal.dur
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+ns.Listen("INIT", function()
+    ns.OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, spellID)
+        local id = Num(spellID)
+        if not id then return end
+        local key = ns.SpellKey(id)
+        ns.Fire("CAST_ANY", id)
+        if key then
+            local def = ns.SPELLS[key]
+            if def and def.seal then setSeal(key, GetTime(), ns.SEAL_TIME) end
+            onCast(key)
+            ns.Fire("CAST", key, id)
+        end
+    end)
+    ns.OnUnit("UNIT_POWER_FREQUENT", "player", function() ns.Fire("POWER") end)
+    ns.OnUnit("UNIT_POWER_UPDATE", "player", function() ns.Fire("POWER") end)
+    ns.OnUnit("UNIT_MAXPOWER", "player", function() ns.Fire("MAXPOWER") end)
+end)
+
+ns.On("PLAYER_TARGET_CHANGED", function()
+    -- Modelled target timers with an unreadable unit cannot follow a swap.
+    for _, t in pairs(timers) do
+        if t.guid == false then t.stale = true end
+    end
+    updateTarget()
+    ns.Fire("TARGET")
+end)
+ns.On("PLAYER_DEAD", function() setSeal(nil) end)
+
+ns.Listen("COMBAT", function(inCombat)
+    state.combat = inCombat
+    if not inCombat then
+        -- Out of combat nothing of the model is needed: the game shows all.
+        for key, t in pairs(timers) do
+            if t.guid ~= nil then timers[key] = nil end
+        end
+    end
+    ns.Fire("VISIBILITY")
+end)
+
+ns.Listen("REBUILD", function()
+    state.combat = ns.InCombat() or (Bool(Call(UnitAffectingCombat, "player")) == true)
+    updateTarget()
+    updateMounted()
+    readSeal()
+end)
+
+ns.Every(0.1, "state", function()
+    updateTarget()
+end)
+ns.Every(0.5, "seal", function()
+    readSeal()
+    ns.SealLeft()                -- notices the end of one
+end)
+ns.Every(0.5, "mounted", updateMounted)

@@ -1,0 +1,615 @@
+-- Durandal: spell icon rows (rotation, utility, items).
+--
+-- What the game lets an addon read in combat about a cooldown: the flags
+-- isEnabled, isActive and isOnGCD (never secret) and a duration object that
+-- a Cooldown frame can draw. The start time and length themselves are
+-- hidden. Each icon combines those flags with our own record of the
+-- player's casts; the sweep comes from the duration object.
+local _, ns = ...
+
+local UI = ns.UI
+local Call, Num, Bool, Present = ns.Call, ns.Num, ns.Bool, ns.Present
+local GetTime = GetTime
+
+local GCD_MAX = 1.6
+local castAt = {}            -- spell key -> GetTime() of the last cast
+local groupUse = {}          -- item cooldown group -> { at = GetTime(), itemID } of the last use
+local rows = {}
+
+---------------------------------------------------------------------------
+-- Reading a cooldown
+---------------------------------------------------------------------------
+local function index(t, k) return t[k] end
+local function field(t, k)
+    local ok, v = pcall(index, t, k)
+    if ok then return v end
+    return nil
+end
+
+local function modelLength(def)
+    if not def or not def.cd then return nil end
+    local length = def.cd
+    if def.cdMod then length = def.cdMod(length, ns.talents) end
+    return length
+end
+
+-- Returns "ready" | "cooling" | "hold", plus readable start / duration.
+local function cooldownState(key, id, def)
+    local now = GetTime()
+    local cast = castAt[key]
+    local length = modelLength(def)
+    local justCast = cast and length and (now - cast) < 0.4
+
+    local info = C_Spell and C_Spell.GetSpellCooldown and Call(C_Spell.GetSpellCooldown, id)
+    if Present(info) then
+        local rawEnabled = field(info, "isEnabled")
+        local active = Bool(field(info, "isActive"))
+        local rawActive = field(info, "isActive")
+        local onGCD = Bool(field(info, "isOnGCD"))
+        local start, duration = Num(field(info, "startTime")), Num(field(info, "duration"))
+        if not ns.IsSecret(rawEnabled) and rawEnabled == false then
+            return "hold"
+        end
+        if start and duration then
+            if duration > GCD_MAX and start + duration > now then
+                return "cooling", start, duration
+            end
+            if justCast then return "cooling", cast, length end
+            return "ready"
+        end
+        if Present(rawActive) and active ~= nil then
+            if active == false then
+                if justCast then return "cooling", cast, length end
+                return "ready"
+            end
+            if onGCD == true and not justCast then return "ready" end
+            if cast and length then return "cooling", cast, length end
+            return "cooling"
+        end
+    end
+    -- Nothing readable: our own record.
+    if cast and length and now < cast + length then
+        return "cooling", cast, length
+    end
+    return "ready"
+end
+
+-- Items (trinkets, consumables). The item's cooldown is read when the
+-- game shows it (out of combat at least); when it is hidden, our own record
+-- of the last use in the item's cooldown group is used (every potion shares
+-- the potion cooldown), with the length learned from an earlier reading
+-- (kept per item, account-wide).
+local function learnedLengths()
+    if type(DurandalDB) ~= "table" then return {} end
+    if type(DurandalDB.itemCooldowns) ~= "table" then DurandalDB.itemCooldowns = {} end
+    return DurandalDB.itemCooldowns
+end
+
+-- Returns start, duration, held (nil when hidden). held: used, but the
+-- cooldown only starts later (a potion drunk in a fight, on some clients).
+local function readItemCooldown(item)
+    local start, duration, enabled
+    if C_Item and C_Item.GetItemCooldown then
+        start, duration, enabled = Call(C_Item.GetItemCooldown, item.itemID)
+    elseif item.slot and GetInventoryItemCooldown then
+        start, duration, enabled = Call(GetInventoryItemCooldown, "player", item.slot)
+    end
+    local held = not ns.IsSecret(enabled) and (enabled == false or enabled == 0)
+    return Num(start), Num(duration), held
+end
+ns.ReadItemCooldown = readItemCooldown
+
+local function itemState(item)
+    local now = GetTime()
+    local use = groupUse[item.group]
+    local cast = use and use.at
+    -- A trinket's use only counts for the trinket worn then (not after a swap).
+    if use and item.kind == "trinket" and use.itemID ~= item.itemID then cast = nil end
+    local lengths = learnedLengths()
+    local start, duration, held = readItemCooldown(item)
+    if held then return "cooling" end
+    if start and duration then
+        if duration > GCD_MAX and start > 0 and start + duration > now then
+            -- Learned only from a use in the item's own group, read right
+            -- then (another trinket's use may lock one for a shorter while).
+            if cast and math.abs(start - cast) < 1.5 then lengths[item.itemID] = duration end
+            return "cooling", start, duration
+        end
+        return "ready"
+    end
+    local length = lengths[item.itemID] or (use and lengths[use.itemID])
+    if cast and length and now < cast + length then return "cooling", cast, length end
+    if cast and not length and ns.state.combat then
+        -- Used in this fight, length still unknown: cooling until the game
+        -- shows the real value again.
+        return "cooling"
+    end
+    return "ready"
+end
+
+local function itemTexture(item)
+    local texture = C_Item and C_Item.GetItemIconByID and Call(C_Item.GetItemIconByID, item.itemID)
+    if not Present(texture) and item.slot and GetInventoryItemTexture then
+        texture = Call(GetInventoryItemTexture, "player", item.slot)
+    end
+    if Present(texture) then return texture end
+    return nil
+end
+
+local function setItemTexture(icon, item)
+    icon.iconTexture = nil
+    local texture = itemTexture(item)
+    if texture and pcall(icon.icon.SetTexture, icon.icon, texture) then icon.iconTexture = texture end
+end
+
+local function updateItem(icon, force)
+    -- A consumable used up in a fight: the next one carried takes over.
+    local current = ns.items[icon.key]
+    if current and current ~= icon.item and current.kind == "consumable" and icon.item.kind == "consumable" then
+        icon.item = current
+        icon.spellID = current.spellID
+        setItemTexture(icon, current)
+        force = true
+    end
+    local item = icon.item
+    local cdState, start, duration = itemState(item)
+    if cdState ~= icon.cdState or force then
+        icon.cdState = cdState
+        if cdState == "cooling" and start and duration then
+            icon:SetCooldownNumbers(start, duration)
+        else
+            ns.Method(icon.cd, "Clear")
+        end
+    end
+    local usable
+    if C_Item and C_Item.IsUsableItem then usable = Bool(Call(C_Item.IsUsableItem, item.itemID)) end
+    local count
+    if item.kind ~= "trinket" then
+        -- How many are left, in the corner (the game may hide the number:
+        -- the text takes it as it is).
+        local getCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+        local raw = getCount and Call(getCount, item.itemID)
+        if Present(raw) then pcall(icon.label.SetFormattedText, icon.label, "%d", raw) end
+        count = Num(raw)
+    end
+    local look = "ready"
+    if cdState == "cooling" then
+        look = "cooling"
+    elseif usable == false or count == 0 then
+        look = "unusable"
+    end
+    icon:SetLook(look)
+    local r, g, b = UI.ThemeAccent()
+    if look == "ready" then
+        icon:SetBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
+    else
+        icon:SetBorderColor(0, 0, 0, 1)
+    end
+    icon:SetGlow(false)
+end
+
+-- Is this spell off cooldown right now? (used by the alerts)
+function ns.SpellReady(key)
+    local id = ns.KnownSpell(key)
+    if not id then return false end
+    return cooldownState(key, id, ns.SPELLS[key]) == "ready"
+end
+
+local function feedSweep(icon, id, state, start, duration)
+    local cd = icon.cd
+    if state ~= "cooling" then
+        ns.Method(cd, "Clear")
+        return
+    end
+    if C_Spell and C_Spell.GetSpellCooldownDuration and cd.SetCooldownFromDurationObject then
+        local object = Call(C_Spell.GetSpellCooldownDuration, id, true)
+        if Present(object) and pcall(cd.SetCooldownFromDurationObject, cd, object) then return end
+    end
+    if start and duration then
+        pcall(cd.SetCooldown, cd, start, duration)
+    end
+end
+
+---------------------------------------------------------------------------
+-- One icon's state
+---------------------------------------------------------------------------
+-- look: the icon's state ("ready", "nopower", "range"...).
+local function glowFor(key, cdState, usable, look)
+    local db, state = ns.db, ns.state
+    local glow = db.glow
+    if cdState ~= "ready" then return false end
+    if key == "hammerOfWrath" or key == "exorcism" then
+        -- Usable: a target low on health, a demon or an undead.
+        return glow.execute and usable == true and look == "ready" and state.combat and state.hostile
+    elseif ns.build and key == ns.build.attack then
+        -- Only when it can be pressed: in range, with the mana for it.
+        return glow.attack and look == "ready" and state.combat and state.hostile
+    end
+    return false
+end
+
+-- A big cooldown that has been ready for a while in this fight: a soft and
+-- steady halo in the theme's colour, quieter than every other alert.
+local FORGOTTEN_AFTER = 8         -- seconds
+local fightStart
+local function updateForgotten(icon, key, cdState)
+    if cdState ~= "ready" then
+        icon.readySince = nil
+    elseif not icon.readySince then
+        icon.readySince = GetTime()
+    end
+    local state = ns.state
+    local on = ns.db.glow.forgotten and icon.readySince and fightStart and state.combat and state.hostile
+        and ns.TimerLeft(key) <= 0
+        and GetTime() - math.max(icon.readySince, fightStart) >= FORGOTTEN_AFTER
+    local halo = icon.reminder
+    if not on then
+        if halo then halo:Hide() end
+        return
+    end
+    if not halo then
+        halo = CreateFrame("Frame", nil, icon.over)
+        halo:SetAllPoints(icon)
+        halo:SetFrameLevel(icon.over:GetFrameLevel() + 1)
+        halo:SetAlpha(0.6)
+        halo.halo = UI.Halo(halo, icon)
+        icon.reminder = halo
+    end
+    local spread = UI.HaloSize(icon.iconSize or 32)
+    halo.halo:Layout(math.max(3, math.floor(spread * 0.7 + 0.5)), 1)
+    halo.halo:Paint(UI.ThemeAccent())
+    halo:Show()
+end
+
+-- Hammer of Justice while the target casts: a red halo, always red whatever the highlight
+-- colour. Whether the cast can be interrupted at all is hidden in combat, so
+-- the game decides if the halo shows; that is why it is steady and not the
+-- usual pulsing highlight. When nothing can be told, it shows.
+local function updateInterrupt(icon, on)
+    local halo = icon.interruptHalo
+    if not on then
+        icon.interruptOn = false
+        if halo then halo:Hide() end
+        return
+    end
+    if not halo then
+        halo = CreateFrame("Frame", nil, icon.over)
+        halo:SetAllPoints(icon)
+        halo:SetFrameLevel(icon.over:GetFrameLevel() + 2)
+        halo.halo = UI.Halo(halo, icon)
+        halo.halo:Paint(1, 0.20, 0.14)
+        icon.interruptHalo = halo
+    end
+    halo.halo:Layout(UI.HaloSize(icon.iconSize or 32))
+    icon.interruptOn = true
+    if not UI.ShowFromBoolean(halo, ns.state.castProtected, false, true) then halo:SetAlpha(1) end
+    halo:Show()
+end
+
+local function updateIcon(icon, force)
+    if icon.item then return updateItem(icon, force) end
+    local key, id, def = icon.key, icon.spellID, icon.def
+    local cdState, start, duration = cooldownState(key, id, def)
+
+    if cdState ~= icon.cdState or force then
+        icon.cdState = cdState
+        feedSweep(icon, id, cdState, start, duration)
+    end
+
+    local usable, noPower
+    if C_Spell and C_Spell.IsSpellUsable then
+        local u, n = Call(C_Spell.IsSpellUsable, id)
+        usable, noPower = Bool(u), Bool(n)
+    end
+
+    local look = "ready"
+    if cdState == "cooling" then
+        look = "cooling"
+    elseif cdState == "hold" then
+        look = "ready"
+    elseif usable == false and noPower == true then
+        look = "nopower"
+    elseif usable == false then
+        look = "unusable"
+    elseif def and def.range and ns.state.hostile and C_Spell and C_Spell.IsSpellInRange then
+        local inRange = Call(C_Spell.IsSpellInRange, id, "target")
+        if not ns.IsSecret(inRange) and inRange == false then look = "range" end
+    end
+    icon:SetLook(look)
+
+    local r, g, b = UI.ThemeAccent()
+    if cdState == "hold" then
+        icon:SetBorderColor(r, g, b, 1)
+    elseif look == "ready" then
+        icon:SetBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
+    else
+        icon:SetBorderColor(0, 0, 0, 1)
+    end
+
+    if key == ns.INTERRUPT then
+        local state = ns.state
+        updateInterrupt(icon, ns.db.glow.interrupt and cdState == "ready" and state.targetCasting and state.hostile)
+    end
+    if ns.BIG_COOLDOWNS[key] then updateForgotten(icon, key, cdState) end
+    local on, gr, gg, gb = glowFor(key, cdState, usable, look)
+    if on then
+        icon:SetGlow(true, gr, gg, gb)
+    else
+        icon:SetGlow(false)
+    end
+end
+
+local function updateAll(force)
+    if ns.testing then return end
+    for _, row in pairs(rows) do
+        if row.enabled then
+            local set = row.sets[row.activeSet]
+            if set then
+                for i = 1, #set do updateIcon(set[i], force) end
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Rows
+---------------------------------------------------------------------------
+local function parseIDs(text)
+    local list = {}
+    for token in tostring(text or ""):gmatch("%d+") do
+        local id = tonumber(token)
+        if id and id > 0 then list[#list + 1] = id end
+    end
+    return list
+end
+ns.ParseIDs = parseIDs
+
+local function acquire(row, poolKey, entry)
+    local icon = row.pool[poolKey]
+    if not icon then
+        icon = UI.Icon(row.frame, 32)
+        row.pool[poolKey] = icon
+        if ns.Edit then ns.Edit.Register(icon, "spell") end
+    end
+    icon.key, icon.def = entry.key, entry.def
+    icon.itemID, icon.place = entry.itemID, entry.place
+    icon.item = entry.item
+    icon.rowName = row.key
+    icon:SetSpell(entry.id)
+    icon.label:SetText("")
+    icon.iconTexture = nil
+    if entry.item then setItemTexture(icon, entry.item) end
+    icon.cdState = nil
+    icon.look = nil
+    return icon
+end
+
+-- Home row of an item: where the player put it (edit mode), else its default.
+local function homeRow(itemID, default)
+    local place = ns.GetPlace(itemID)
+    return (place and place.row) or default, place
+end
+
+local function buildSet(row, rowName, setName)
+    local entries = {}
+    local overrides = ns.BuildDB().spells
+    for key, def in pairs(ns.SPELLS) do
+        local home, place = homeRow(key, def.row)
+        if home == rowName and ns.SpellShown(key) then
+            entries[#entries + 1] = { itemID = key, key = key, id = ns.KnownSpell(key), def = def, place = place,
+                order = (place and place.order) or def.order }
+        end
+    end
+    for key, item in pairs(ns.items) do
+        local home, place = homeRow(key, "items")
+        if home == rowName and ns.ItemShown(key) then
+            entries[#entries + 1] = { itemID = key, key = key, id = item.spellID, def = nil, place = place,
+                item = item, order = (place and place.order) or item.order }
+        end
+    end
+    for index, id in ipairs(parseIDs(ns.db.customSpells)) do
+        if ns.SPELL_BY_ID[id] == nil then
+            local itemID = "custom" .. id
+            local home, place = homeRow(itemID, "util")
+            if home == rowName and overrides[itemID] ~= false then
+                entries[#entries + 1] = { itemID = itemID, key = itemID, id = id, def = nil, place = place,
+                    order = (place and place.order) or (100 + index) }
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        return a.itemID < b.itemID
+    end)
+    local set = {}
+    for _, entry in ipairs(entries) do
+        set[#set + 1] = acquire(row, setName .. ":" .. entry.itemID, entry)
+    end
+    return set
+end
+
+local function keyTextFor(icon)
+    if not ns.db.showKeybinds then return nil end
+    return ns.KeybindFor(icon.key)
+end
+
+-- Where a spell row goes: { mode = "stack" | "row" | "column", x, y,
+-- perLine } (perLine: icons per line, or per column; 0 / nil = automatic).
+-- The saved table itself: callers may change it.
+function ns.RowLayout(name)
+    local all = ns.db.rowLayout
+    if type(all) ~= "table" then all = {} ns.db.rowLayout = all end
+    local layout = all[name]
+    if type(layout) ~= "table" then layout = { mode = "stack" } all[name] = layout end
+    return layout
+end
+
+local function showSet(row, setName)
+    if not row.sets[setName] or #row.sets[setName] == 0 then setName = "normal" end
+    row.activeSet = setName
+    for _, icon in pairs(row.pool) do icon:Hide() end
+    local set = row.sets[setName]
+    local height = 0
+    if row.free then
+        -- Free icons: each one where the player dropped it, relative to the HUD.
+        for i = 1, #set do
+            local icon = set[i]
+            local place = icon.place or {}
+            icon:ClearAllPoints()
+            icon:SetPoint("CENTER", ns.root, "TOP", place.x or 0, place.y or 0)
+        end
+    elseif row.detached then
+        -- Detached: a grid exactly as big as its icons. perLine icons per
+        -- line (row) or per column; automatic = all on one line / column.
+        local perLine = (row.perLine or 0) > 0 and row.perLine or #set
+        local width
+        width, height = UI.Grid(row.frame, set, row.size, row.gap, perLine, row.vertical)
+        row.frame:SetSize(math.max(1, width), math.max(1, height))
+    else
+        -- In the HUD: lines as wide as the HUD, or of perLine icons.
+        local width = row.width
+        if (row.perLine or 0) > 0 then width = row.perLine * row.size + (row.perLine - 1) * row.gap end
+        height = UI.CenterRow(row.frame, set, row.size, row.gap, width)
+    end
+    for i = 1, #set do
+        local icon = set[i]
+        local size = row.size
+        if row.free and icon.place and icon.place.size then size = icon.place.size end
+        icon:SetIconSize(size)
+        ns.Method(icon.cd, "SetHideCountdownNumbers", not ns.db.countdownNumbers)
+        icon:SetKeyText(keyTextFor(icon))
+        icon:Show()
+        updateIcon(icon, true)
+    end
+    return height
+end
+
+local function makeRow(name, spellRow, free)
+    local row = { key = name, pool = {}, sets = {}, activeSet = "normal", gap = 3, free = free }
+    rows[name] = row
+    ns.modules[name] = row
+
+    -- stackY: how far down the stack this row comes.
+    function row:Place(width, stackY)
+        local db = ns.db
+        self.enabled = free or db.modules[name]
+        if not self.frame then return 0 end
+        -- Also built while the row is off: the options window draws it.
+        self.sets.normal = buildSet(self, spellRow, "normal")
+        if not self.enabled then
+            self.frame:Hide()
+            return 0
+        end
+        self.size = free and db.sizes.main or db.sizes[name]
+        self.width = width
+        local layout = (not free) and ns.RowLayout(name) or nil
+        self.detached = layout ~= nil and (layout.mode == "row" or layout.mode == "column")
+        self.vertical = self.detached and layout.mode == "column"
+        self.perLine = layout and tonumber(layout.perLine) or 0
+        if not self.detached then self.frame:SetSize(free and 1 or width, free and 1 or self.size) end
+        self.frame:Show()
+        local height = showSet(self, "normal")
+        if self.detached then
+            -- Placed on its own: it takes no room in the HUD's stack.
+            self:AnchorDetached(layout, stackY or 0)
+            return 0
+        end
+        if not free then self.frame:SetHeight(math.max(1, height)) end
+        return height
+    end
+
+    -- Top-left corner at the saved place, from the HUD's top centre. Never
+    -- moved yet: around the HUD, each row on its own side (utility on the
+    -- right, rotation on the left, items underneath).
+    function row:AnchorDetached(layout, stackY)
+        local x, y = layout.x, layout.y
+        if type(x) ~= "number" or type(y) ~= "number" then
+            local half = ns.db.width / 2 + 16
+            local own = self.frame:GetWidth() or self.size
+            y = 0
+            if name == "main" then
+                x = -half - own
+            elseif name == "items" then
+                x, y = -own / 2, -stackY - 16
+            else
+                x = half
+            end
+            x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+        end
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint("TOPLEFT", ns.root, "TOP", x, y)
+    end
+
+    return row
+end
+
+makeRow("main", "main")
+makeRow("util", "util")
+makeRow("items", "items")
+makeRow("free", "free", true)
+
+ns.Listen("INIT", function()
+    for _, row in pairs(rows) do
+        row.frame = CreateFrame("Frame", nil, ns.root)
+    end
+
+    ns.Listen("CAST", function(key)
+        castAt[key] = GetTime()
+        updateAll(true)
+    end)
+    ns.Listen("CAST_ANY", function(id)
+        local itemKey = ns.itemBySpell[id]
+        local item = itemKey and ns.items[itemKey]
+        if item then
+            groupUse[item.group] = { at = GetTime(), itemID = item.itemID }
+            updateAll(true)
+        elseif not ns.SpellKey(id) then
+            castAt["custom" .. id] = GetTime()
+        end
+    end)
+    ns.Listen("BINDS", function()
+        for _, row in pairs(rows) do
+            local set = row.enabled and row.sets[row.activeSet]
+            if set then
+                for i = 1, #set do set[i]:SetKeyText(keyTextFor(set[i])) end
+            end
+        end
+    end)
+    ns.Listen("TARGET_CAST", function() updateAll(false) end)
+    ns.Listen("COMBAT", function(inCombat)
+        fightStart = inCombat and GetTime() or nil
+        updateAll(true)
+    end)
+    ns.Listen("TARGET", function() updateAll(false) end)
+
+    local refresh = function() updateAll(true) end
+    ns.On("SPELL_UPDATE_COOLDOWN", refresh)
+    -- Item cooldowns (trinkets, potions...) change without a spell cooldown event.
+    ns.On("BAG_UPDATE_COOLDOWN", refresh)
+    ns.On("SPELL_UPDATE_USABLE", function() updateAll(false) end)
+
+    ns.Every(0.1, "icons", function()
+        updateAll(false)
+    end)
+
+    -- Preview: a few icons cooling.
+    ns.Listen("TEST", function(on)
+        local now = GetTime()
+        for _, row in pairs(rows) do
+            local set = row.sets[row.activeSet]
+            if set and row.enabled then
+                for i, icon in ipairs(set) do
+                    if on and i % 2 == 0 then
+                        castAt[icon.key] = nil
+                        icon:SetCooldownNumbers(now - i, 6 + i * 4)
+                        icon:SetLook("cooling")
+                    elseif not on then
+                        updateIcon(icon, true)
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+ns.IconRows = rows
