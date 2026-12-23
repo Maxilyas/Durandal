@@ -167,7 +167,7 @@ function M.point(frame)
     local old = M.mouse
     if old and old.__scripts.OnLeave then old.__scripts.OnLeave(old) end
     M.mouse = frame
-    if frame and frame.__scripts.OnEnter then frame.__scripts.OnEnter(frame) end
+    if frame and frame.__scripts.OnEnter then frame.__scripts.OnEnter(frame, true) end
 end
 function impl:IsMouseEnabled() return self.__mouse or false end
 function impl:GetParent() return self.__parent end
@@ -401,6 +401,64 @@ function RegisterStateDriver(frame, state, rule)
     frame.__rule = rule
     if rule == "[combat] show; hide" then frame.__shown = M.combat end
 end
+-- The game's own handlers: short texts that it runs itself, also in a fight.
+-- They only see frames through handles, and only those given to them.
+local handles = setmetatable({}, { __mode = "k" })
+local function handle(frame)
+    if not frame then return nil end
+    if handles[frame] then return handles[frame] end
+    local h = {}
+    function h:GetFrameRef(label) return handle((frame.__refs or {})[label]) end
+    function h:GetAttribute(name) return (frame.__attributes or {})[name] end
+    function h:GetParent() return handle(frame.__parent) end
+    function h:Show() frame.__shown = true end
+    function h:Hide() frame.__shown = false M.autoHide[frame] = nil end
+    function h:RegisterAutoHide(ttl) assert(type(ttl) == "number") M.autoHide[frame] = { ttl = ttl, left = ttl, frames = { frame }, seen = false } end
+    function h:AddToAutoHide(other) local a = M.autoHide[frame] a.frames[#a.frames + 1] = other.__frame end
+    h.__frame = frame
+    handles[frame] = h
+    return h
+end
+M.autoHide = {}
+local environments = setmetatable({}, { __mode = "k" })
+local function run(header, arguments, body, ...)
+    local env = environments[header]
+    if not env then env = { tonumber = tonumber, pairs = pairs, ipairs = ipairs } env.owner = handle(header) environments[header] = env end
+    local fn = assert(loadstring("local " .. arguments .. " = ... " .. body))
+    return setfenv(fn, env)(...)
+end
+local function isSecure(frame) for _, f in ipairs(M.secure) do if f == frame then return true end end return false end
+function SecureHandlerSetFrameRef(frame, label, ref)
+    assert(not M.combat, "secure handlers in combat")
+    assert(isSecure(frame) and isSecure(ref), "SecureHandlerSetFrameRef: protected frames only")
+    frame.__refs = frame.__refs or {}
+    frame.__refs[label] = ref
+end
+function SecureHandlerWrapScript(frame, script, header, before, after)
+    assert(not M.combat, "secure handlers in combat")
+    assert(isSecure(header), "Header frame must be explicitly protected")
+    assert(isSecure(frame) and (script == "OnEnter" or script == "OnClick"))
+    local inner = frame.__scripts[script]
+    frame.__scripts[script] = function(self, a, b, ...)
+        local arguments = script == "OnClick" and "self,button,down" or "self"
+        local allow, message
+        if script == "OnClick" or a then allow, message = run(header, arguments, before, handle(self), a, b) end
+        if allow == false then return end
+        if inner then inner(self, a, b, ...) end
+        if after and message ~= nil then
+            if script == "OnClick" then run(header, "self,message,button,down", after, handle(self), message, a, b)
+            else run(header, "self,message", after, handle(self), message) end
+        end
+    end
+end
+function M.runAutoHide(elapsed)
+    for frame, a in pairs(M.autoHide) do
+        local over = false
+        for _, f in ipairs(a.frames) do over = over or f:IsMouseOver() end
+        if over then a.left, a.seen = a.ttl, true elseif a.seen then a.left = a.left - elapsed end
+        if a.left <= 0 then frame.__shown = false M.autoHide[frame] = nil end
+    end
+end
 -- A real click on one: the item is used, then the weapon is chosen.
 function M.secureClick(button, which)
     local up = button
@@ -418,7 +476,7 @@ function M.secureClick(button, which)
     return true
 end
 
-local TEMPLATES = { SecureActionButtonTemplate = true, CooldownFrameTemplate = true, CustomAuraContainerTemplate = true, DisableUntrustedLayoutScriptsTemplate = true }
+local TEMPLATES = { SecureActionButtonTemplate = true, SecureHandlerBaseTemplate = true, CooldownFrameTemplate = true, CustomAuraContainerTemplate = true, DisableUntrustedLayoutScriptsTemplate = true }
 function CreateFrame(kind, name, parent, template)
     assert(type(kind) == "string", "CreateFrame: kind")
     if template then
@@ -431,7 +489,7 @@ function CreateFrame(kind, name, parent, template)
         return newAuraContainer(parent)
     end
     local made = newWidget(kind, parent, name)
-    if template == "SecureActionButtonTemplate" then
+    if template == "SecureActionButtonTemplate" or template == "SecureHandlerBaseTemplate" then
         if M.noSecure then error("CreateFrame: refused", 2) end
         M.secure[#M.secure + 1] = made
     end
@@ -821,6 +879,7 @@ function M.advance(seconds, step)
             if M.timers[i].at <= M.time then due[#due + 1] = table.remove(M.timers, i) end
         end
         for _, t in ipairs(due) do t.fn() end
+        M.runAutoHide(step)
         for _, f in ipairs(M.frames) do
             local onUpdate = f.__scripts.OnUpdate
             if onUpdate then onUpdate(f, step) end

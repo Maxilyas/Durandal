@@ -29,6 +29,7 @@ run "Seal, mana, alerts, report" "$T/seal.lua" "$T" "$A"
 run "before a fight" "$T/prep.lua" "$T" "$A"
 run "allies to cleanse" "$T/cleanse.lua" "$T" "$A"
 run "auras and blessings in a fight" "$T/fight.lua" "$T" "$A"
+run "the same, without lists in a fight" "$T/fight.lua" "$T" "$A" bare
 run "change of Seal" "$T/swap.lua" "$T" "$A"
 run "aggro" "$T/threat.lua" "$T" "$A"
 run "blessings panel" "$T/group.lua" "$T" "$A"

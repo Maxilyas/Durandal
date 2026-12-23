@@ -183,26 +183,83 @@ local function sideFor(mark, count)
     return best, boxes[best], size, gap
 end
 
-local function choiceButton(i)
-    local button = list.buttons[i]
-    if button ~= nil then return button end
-    button = secureButton(list)
+-- The first letters of a name; a letter with an accent takes two bytes.
+local function short(name)
+    local out = ""
+    for letter in tostring(name):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        out = out .. letter
+        if select(2, out:gsub("[^\128-\191]", "")) >= 4 then break end
+    end
+    return out
+end
+
+-- The frame of a list, and one of its buttons.
+local function dressList(frame)
+    local back = frame:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.05, 0.06, 0.08, 0.92)
+    UI.Border(frame, 0, 0, 0, 1)
+    frame:EnableMouse(true)
+end
+local function newChoice(parent)
+    local button = secureButton(parent)
     if not button then return nil end
-    button:SetFrameLevel(list:GetFrameLevel() + 2)
+    button:SetFrameLevel(parent:GetFrameLevel() + 2)
     button.art = UI.Icon(button, 20)
     button.art:SetPoint("CENTER", button, "CENTER", 0, 0)
     UI.Corners(button.art)
     ns.Method(button.art.cd, "Hide")
+    return button
+end
+-- A spell or an item, or a person: the class, and the first letters of the name.
+local function dressChoice(art, choice, size)
+    art:SetIconSize(size)
+    UI.CornerSize(art, size)
+    local texture = Click.Picture(choice)
+    art.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local _, class = Call(UnitClass, choice.unit or "player")
+    if not (choice.unit and UI.ClassIcon(art.icon, ns.Plain(class))) and not (texture and pcall(art.icon.SetTexture, art.icon, texture)) then
+        art.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    end
+    local count = choice.item and Num(Call((C_Item and C_Item.GetItemCount) or GetItemCount, choice.item))
+    art.label:SetText(count and count > 1 and tostring(count) or choice.unit and short(choice.value) or "")
+end
+-- The first one is the closest to the icon.
+local function placeChoice(button, parent, side, i, size, gap)
+    local along = gap / 2 + (i - 0.5) * size + (i - 1) * gap
+    button:SetSize(size, size)
+    button:ClearAllPoints()
+    if side == "up" then button:SetPoint("CENTER", parent, "BOTTOM", 0, along)
+    elseif side == "down" then button:SetPoint("CENTER", parent, "TOP", 0, -along)
+    elseif side == "left" then button:SetPoint("CENTER", parent, "RIGHT", -along, 0)
+    else button:SetPoint("CENTER", parent, "LEFT", along, 0) end
+end
+local function placeList(frame, box, gap)
+    local pad = gap / 2
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", box[1] - pad, box[2] - pad)
+    frame:SetSize(box[3] - box[1] + 2 * pad, box[4] - box[2] + 2 * pad)
+end
+-- unit: who the list is about. last: one more line.
+local function choiceTip(button, side, unit, last)
+    local choice = button.choice
+    if not (GameTooltip and choice) then return end
+    GameTooltip:SetOwner(button, (side == "up" or side == "down") and "ANCHOR_RIGHT" or "ANCHOR_TOP")
+    describe(choice)
+    if choice.unit then GameTooltip:AddLine(tostring(choice.value), 1, 1, 1) end
+    GameTooltip:AddLine(choice.item and L.PREP_TIP_ITEM or unit and unit ~= "player" and L.GROUP_TIP or L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
+    if last then GameTooltip:AddLine(last, 0.7, 0.7, 0.7, true) end
+    GameTooltip:Show()
+end
+
+local function choiceButton(i)
+    local button = list.buttons[i]
+    if button ~= nil then return button end
+    button = newChoice(list)
+    if not button then return nil end
     button:HookScript("OnEnter", function(self)
         self.art:SetBorderColor(1, 1, 1, 1)
-        local mark = list.mark
-        if not (mark and GameTooltip) then return end
-        GameTooltip:SetOwner(self, (list.side == "up" or list.side == "down") and "ANCHOR_RIGHT" or "ANCHOR_TOP")
-        describe(self.choice)
-        if self.choice.unit then GameTooltip:AddLine(tostring(self.choice.value), 1, 1, 1) end
-        GameTooltip:AddLine(self.choice.item and L.PREP_TIP_ITEM or mark.unit and mark.unit ~= "player" and L.GROUP_TIP or L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
-        GameTooltip:AddLine(L.PREP_TIP_KEEP, 0.7, 0.7, 0.7, true)
-        GameTooltip:Show()
+        if list.mark then choiceTip(self, list.side, list.mark.unit, L.PREP_TIP_KEEP) end
     end)
     button:HookScript("OnLeave", function(self)
         self.paint()
@@ -223,16 +280,6 @@ local function choiceButton(i)
     return button
 end
 
--- The first letters of a name; a letter with an accent takes two bytes.
-local function short(name)
-    local out = ""
-    for letter in tostring(name):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        out = out .. letter
-        if select(2, out:gsub("[^\128-\191]", "")) >= 4 then break end
-    end
-    return out
-end
-
 function Click.Open(mark)
     if not mayTouch() then return end
     if not mark.choices or #mark.choices < 2 or not mark:IsShown() then return Click.Close() end      -- no choice to make
@@ -241,11 +288,7 @@ function Click.Open(mark)
         list:Hide()
         list:SetFrameLevel(holder:GetFrameLevel() + 40)
         list.buttons = {}
-        local back = list:CreateTexture(nil, "BACKGROUND")
-        back:SetAllPoints()
-        back:SetColorTexture(0.05, 0.06, 0.08, 0.92)
-        UI.Border(list, 0, 0, 0, 1)
-        list:EnableMouse(true)
+        dressList(list)
         list:SetScript("OnUpdate", function(self, elapsed)
             if not self.mark then return end
             if mouseOn(self) or mouseOn(self.mark.button) then self.away = 0 return end
@@ -259,35 +302,14 @@ function Click.Open(mark)
     if list.mark and list.mark ~= mark then list.mark.tipAnchor = nil end
     list.mark, list.side, list.away = mark, side, 0
     mark.tipAnchor = TIP_OF[side]
-    local pad = gap / 2
-    list:ClearAllPoints()
-    list:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", box[1] - pad, box[2] - pad)
-    list:SetSize(box[3] - box[1] + 2 * pad, box[4] - box[2] + 2 * pad)
+    placeList(list, box, gap)
     for i, choice in ipairs(mark.choices) do
         local button = choiceButton(i)
         if not button then break end
         setAction(button, choice, choice.unit or mark.unit)
-        -- The first one is the closest to the icon.
-        local along = (i - 0.5) * size + (i - 1) * gap
-        button:SetSize(size, size)
-        button:ClearAllPoints()
-        if side == "up" then button:SetPoint("CENTER", list, "BOTTOM", 0, pad + along)
-        elseif side == "down" then button:SetPoint("CENTER", list, "TOP", 0, -pad - along)
-        elseif side == "left" then button:SetPoint("CENTER", list, "RIGHT", -pad - along, 0)
-        else button:SetPoint("CENTER", list, "LEFT", pad + along, 0) end
+        placeChoice(button, list, side, i, size, gap)
         local art = button.art
-        art:SetIconSize(size)
-        UI.CornerSize(art, size)
-        local texture = Click.Picture(choice)
-        art.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local _, class = Call(UnitClass, choice.unit or "player")
-        if choice.unit and UI.ClassIcon(art.icon, ns.Plain(class)) then
-            -- a person: the class, and the first letters of the name
-        elseif not (texture and pcall(art.icon.SetTexture, art.icon, texture)) then
-            art.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        end
-        local count = choice.item and Num(Call((C_Item and C_Item.GetItemCount) or GetItemCount, choice.item))
-        art.label:SetText(count and count > 1 and tostring(count) or choice.unit and short(choice.value) or "")
+        dressChoice(art, choice, size)
         art.check:SetShown(mark.active ~= nil and mark.active == choice.value)
         button.paint = function()
             if mark.choice and choice.value == mark.choice.value then art:SetBorderColor(UI.ThemeAccent()) else art:SetBorderColor(0, 0, 0, 1) end
@@ -361,19 +383,94 @@ function Click.CoverAll()
 end
 
 ---------------------------------------------------------------------------
--- During a fight: a button over a cell, set up before it and shown by the
--- game while it lasts. wide, high: what is clicked too, right of the cell and
--- under it. Without a spell: no button.
+-- During a fight: a button over a cell, and the list of its other choices.
+-- Addons may not show, move or set up such buttons then: everything is made
+-- ready before, one list for each cell. The game opens a list itself when the
+-- mouse comes (its "secure handlers": the short texts below are run by the
+-- game, not by the addon), and closes it once the mouse has left.
 ---------------------------------------------------------------------------
-local arena, drive, driven
-function Click.InFight(cell, spell, unit, wide, high)
+local arena, drive, driven, keeper
+local lists = {}
+local OPEN = [[
+    local list = self:GetFrameRef("list")
+    if opened and opened ~= list then opened:Hide() end
+    opened = list
+    if list and self:GetAttribute("choices") then
+        list:Show()
+        list:RegisterAutoHide(]] .. LINGER .. [[)
+        list:AddToAutoHide(self)
+    end
+]]
+local BEFORE, AFTER = [[ return nil, true ]], [[ if not down then self:GetParent():Hide() end ]]
+
+-- The list of a cell. nil: this client cannot do it, the click remains.
+local function fightList(button)
+    if button.list ~= nil then return button.list or nil end
+    button.list = false
+    if not (SecureHandlerWrapScript and SecureHandlerSetFrameRef) then return nil end
+    if keeper == nil then
+        local ok, frame = pcall(CreateFrame, "Frame", nil, arena, "SecureHandlerBaseTemplate")
+        keeper = ok and frame or false
+    end
+    local ok, frame = pcall(CreateFrame, "Frame", nil, arena, "SecureHandlerBaseTemplate")
+    if not (keeper and ok and frame) then return nil end
+    frame:Hide()
+    frame:SetFrameLevel(arena:GetFrameLevel() + 80)
+    frame.buttons = {}
+    dressList(frame)
+    if not (pcall(SecureHandlerSetFrameRef, button, "list", frame) and pcall(SecureHandlerWrapScript, button, "OnEnter", keeper, OPEN)) then return nil end
+    lists[#lists + 1] = frame
+    button.list = frame
+    return frame
+end
+
+local function fillList(button, cell, choices, unit)
+    local frame = fightList(button)
+    if not frame then return end
+    local side, box, length, gap = sideFor(cell, #choices)
+    button:SetAttribute("choices", side and #choices or nil)
+    if not side then return end
+    frame.side, frame.unit = side, unit
+    placeList(frame, box, gap)
+    for i, choice in ipairs(choices) do
+        local one = frame.buttons[i]
+        if one == nil then
+            one = newChoice(frame)
+            if not one then break end
+            pcall(SecureHandlerWrapScript, one, "OnClick", keeper, BEFORE, AFTER)
+            one:HookScript("OnEnter", function(self)
+                self.art:SetBorderColor(1, 1, 1, 1)
+                choiceTip(self, frame.side, frame.unit)
+            end)
+            one:HookScript("OnLeave", function(self)
+                self.art:SetBorderColor(0, 0, 0, 1)
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+            frame.buttons[i] = one
+        end
+        one.choice = choice
+        placeChoice(one, frame, side, i, length, gap)
+        dressChoice(one.art, choice, length)
+        one.art:SetBorderColor(0, 0, 0, 1)
+        one:SetAttribute("type", "spell")
+        one:SetAttribute("spell", choice.spell)
+        one:SetAttribute("unit", choice.unit or unit)
+        one:Show()
+    end
+    for i = #choices + 1, #frame.buttons do frame.buttons[i]:Hide() end
+end
+
+-- wide, high: what is clicked too, right of the cell and under it. Without a
+-- spell, the button only opens the list; without a list either: no button.
+function Click.InFight(cell, spell, unit, wide, high, choices)
     if not arena then
         arena, drive = newHolder("[combat] show; hide")
         Click.arena = arena
     end
     if not ns.CanLayout(arena) then return end
+    choices = choices and #choices > 1 and choices or nil
     local button = cell.button
-    if not spell then
+    if not (spell or choices) then
         if button then button:Hide() end
         return
     end
@@ -383,10 +480,11 @@ function Click.InFight(cell, spell, unit, wide, high)
         if button then
             cell.edge = UI.Border(cell, 1, 1, 1, 1, "OVERLAY", -2)
             cell.edge:SetShown(false)
+            if choices then fightList(button) end               -- before the rest: the game's part comes first
             button:HookScript("OnEnter", function(self)
                 cell.edge:SetShown(true)
-                if not GameTooltip then return end
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                if not (GameTooltip and self.spell) then return end
+                GameTooltip:SetOwner(self, cell.tipAnchor or "ANCHOR_TOP")
                 GameTooltip:SetText(ns.SpellName(self.spell) or "?")
                 GameTooltip:AddLine(string.format(L.FIGHT_TIP, ns.Plain(Call(UnitName, self.unit)) or self.unit), 0.6, 1, 0.75)
                 GameTooltip:Show()
@@ -401,16 +499,34 @@ function Click.InFight(cell, spell, unit, wide, high)
     if not driven then driven = drive() end
     local at, k = boxOf(cell, arena)
     if not at then button:Hide() return end
-    local signature = string.format("%d@%s %.1f %.1f %.1f %.1f %d %d", spell, unit, at[1], at[2], at[3], at[4], wide, high)
+    local shown = 0
+    for _, mark in ipairs(Click.marks) do if mark:IsShown() then shown = shown + 1 end end
+    local parts = { string.format("%s@%s %.1f %.1f %.1f %.1f %d %d %d", tostring(spell), unit, at[1], at[2], at[3], at[4], wide, high, choices and shown + (cell.after or 0) * 100 or 0) }
+    for _, choice in ipairs(choices or {}) do parts[#parts + 1] = choice.spell .. "@" .. (choice.unit or unit) .. tostring(choice.value) end
+    local signature = table.concat(parts, " ")
     if button.signature ~= signature then
         button.signature, button.spell, button.unit = signature, spell, unit
         button:SetFrameLevel((Num(ns.Method(cell, "GetFrameLevel")) or 1) + 40)
         button:SetSize(at[3] - at[1] + wide * k, at[4] - at[2] + high * k)
         button:ClearAllPoints()
         button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", at[1], at[2] - high * k)
-        button:SetAttribute("type", "spell")                  -- either button of the mouse
+        button:SetAttribute("type", spell and "spell" or nil)                  -- either button of the mouse
         button:SetAttribute("spell", spell)
         button:SetAttribute("unit", unit)
+        button:SetAttribute("choices", nil)
+        if choices then
+            -- What stands right after it (cell.after) must not be hidden by the list.
+            local after = cell.after or 0
+            cell.size = Num(Call(cell.GetHeight, cell)) or 22
+            cell.reach, cell.below = wide + (high == 0 and after or 0), high + (high > 0 and after or 0)
+            fillList(button, cell, choices, unit)
+            cell.tipAnchor = button.list and TIP_OF[button.list.side] or nil
+        end
     end
     button:Show()
+end
+-- Left open at the end of a fight: closed for the next one.
+function Click.CloseInFight()
+    if not arena or not ns.CanLayout(arena) then return end
+    for _, frame in ipairs(lists) do frame:Hide() end
 end

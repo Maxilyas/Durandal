@@ -3,6 +3,8 @@
 TESTDIR, ADDONDIR = arg[1], arg[2]
 dofile(TESTDIR .. "/boot.lua")
 local M, check = MOCK, BOOT.check
+local BARE = arg[3] == "bare"                 -- a client without the secure handlers
+if BARE then SecureHandlerWrapScript = nil end
 BOOT.setup("shockadin")
 BOOT.know({ 1328548 })
 local ns = BOOT.load()
@@ -50,6 +52,52 @@ check("a click gives the blessing", click(cells.party2) == "spell 25290 on party
 check("either button", click(cells.party2, "RightButton") == "spell 25290 on party2", USED)
 check("Righteous Fury too", click(cells.fury) == "spell 25780 on player", USED)
 check("an aura that is up is not cast again by mistake", click(cells.aura) == nil, USED)
+
+-- Choosing another one: the mouse over it, as at rest
+local function shown(cell)
+    local out, frame = {}, cell.button and cell.button.list
+    if not (frame and frame.__shown) then return "" end
+    for _, b in ipairs(frame.buttons) do if b.__shown then out[#out + 1] = b.__attributes.spell .. "@" .. b.__attributes.unit end end
+    return table.concat(out, " ")
+end
+local function pick(cell, n) USED = nil local b = cell.button.list.buttons[n] M.point(b) M.secureClick(b) return USED end
+M.point(cells.party2.button)
+if BARE then
+    check("a client that cannot open lists in a fight: the click remains", shown(cells.party2) == "" and click(cells.party2) == "spell 25290 on party2")
+else
+    check("the mouse over a blessing in a fight: the others", shown(cells.party2) == "25291@party2 25290@party2 20217@party2", shown(cells.party2))
+    local lx, ly, lw, lh = M.rect(cells.party2.button.list)
+    local cx, cy, cw, ch = M.rect(cells.party2.button)
+    check("beside the line, not over it", lx >= cx + cw - 1 or lx + lw <= cx + 1 or ly >= cy + ch - 1 or ly + lh <= cy + 1)
+    local ox, oy, ow, oh = M.rect(cleanse.cells.party2)
+    check("nor over the icon to cleanse that ally with", lx >= ox + ow - 1 or lx + lw <= ox + 1 or ly >= oy + oh - 1 or ly + lh <= oy + 1, lx .. " " .. ox + ow)
+    check("one click on another one gives it", pick(cells.party2, 3) == "spell 20217 on party2", USED)
+    check("and closes the list", shown(cells.party2) == "")
+    M.point(cells.party1.button)
+    M.point(cells.aura.button)
+    check("one list at a time", shown(cells.party1) == "" and shown(cells.aura) == "10293@player 10301@player 19746@player", shown(cells.aura))
+    check("another aura, even with one up", pick(cells.aura, 2) == "spell 10301 on player", USED)
+    M.point(cells.oath.button)
+    check("Oath of Light: the people", shown(cells.oath) == "1328548@player 1328548@party1 1328548@party2 1328548@party3", shown(cells.oath))
+    check("by name", cells.oath.button.list.buttons[3].art.label.__text == "Mage")
+    M.advance(0.5)
+    check("open as long as the mouse is there", shown(cells.oath) ~= "")
+    M.point(cells.oath.button.list.buttons[2]) M.advance(0.5)
+    check("also from the icon to the list", shown(cells.oath) ~= "")
+    M.point(nil) M.advance(0.2)
+    check("a moment to come back", shown(cells.oath) ~= "")
+    M.advance(0.3)
+    check("then closed", shown(cells.oath) == "")
+    M.point(cells.fury.button)
+    check("nothing to choose for Righteous Fury", shown(cells.fury) == "")
+    M.point(cells.party1.button)
+end
+check("nothing refused by the game", #M.blocked == 0 and (M.forbiddenHits or 0) == 0, table.concat(M.blocked, " "))
+M.setCombat(false) M.advance(1.2)
+check("closed with the fight", shown(cells.party1) == "")
+M.point(nil)
+M.setCombat(true) M.advance(1)
+check("and not back with the next one", shown(cells.party1) == "")
 
 -- Cleansing: beside each ally, always there
 local bx, by = cleanse.cells.party2:GetCenter()
@@ -100,4 +148,4 @@ check("back to cleansing only, in place of the panel", M.visibleAlpha(fight.fram
     and near(select(2, cleanse.cells.player:GetCenter()), before.aura[2]) and click(cleanse.cells.player) == "spell 4987 on player", USED)
 M.setCombat(false)
 SlashCmdList["DURANDAL"]("diag")
-BOOT.finish("fight")
+BOOT.finish("fight" .. (BARE and " bare" or ""))

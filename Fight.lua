@@ -142,7 +142,9 @@ local function refresh()
         if free then
             local now = kept(line)
             local choice = now and not now.line.idle and now.line.choice or nil
-            Click.InFight(cell, choice and choice.spell, choice and (choice.unit or cell.unit), grid and grid.beside or 0, grid and grid.below or 0)
+            cell.after = isUnit[line] and ns.modules.cleanse:Beside() or 0
+            Click.InFight(cell, choice and choice.spell, choice and choice.unit or cell.unit, grid and grid.beside or 0, grid and grid.below or 0,
+                now and now.line.choices)
             -- Oath of Light: on the one who has it.
             if line == "oath" and now and cell.slot then ns.SetGameAura(cell.slot, true, now.line.who) end
         end
@@ -159,7 +161,12 @@ ns.Listen("INIT", function()
     Method(frame, "SetIgnoreParentAlpha", true)
     ns.On("GROUP_ROSTER_UPDATE", refresh)
     ns.Listen("COMBAT", function(inCombat)
-        if inCombat then show() else refresh() end
+        if inCombat then
+            show()
+        else
+            Click.CloseInFight()
+            refresh()
+        end
         for _, cell in pairs(cells) do ns.RefreshGameAura(cell.slot) end
     end)
     -- Given to someone else during the fight: to whom is not told.

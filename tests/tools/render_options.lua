@@ -150,6 +150,7 @@ else
             M.target = { hostile = true, guid = "Creature-1", threat = { player = 1, party2 = 3 } }
             ns.db.threat = "always" ns.modules.threat.enabled = true
             M.fire("PLAYER_TARGET_CHANGED") M.advance(0.5)
+            if ns.db.groupCombat then M.point(ns.modules.fight.cells.player.button) M.advance(0.1) end
         else
             M.point(ns.modules.group.marks[os.getenv("DURANDAL_KIND") or "party1"].button)
             M.advance(0.1)
@@ -315,8 +316,13 @@ if HUD then                                  -- the HUD itself, the mouse over a
     -- Placed by screen coordinates on the mock's screen, narrower than this one.
     local point = ns.Click.list and ns.Click.list.__points[1]
     if point then point[4] = point[4] + (UIParent.__w - 1024) / 2 end
+    for _, cell in pairs(ns.modules.fight.cells) do
+        local at = cell.button and cell.button.list and cell.button.list.__points[1]
+        if at then at[4] = at[4] + (UIParent.__w - 1024) / 2 end
+    end
     visit(ns.root, 1, 1, nil)
     visit(ns.Click.holder, 60, 1, nil)
+    if ns.Click.arena then ns.Click.arena.__shown = scene:find("^fight") ~= nil visit(ns.Click.arena, 80, 1, nil) end
 else
     visit(DurandalOptions, 1, 1, nil)
 end
