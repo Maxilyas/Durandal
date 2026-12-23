@@ -1,4 +1,4 @@
-# Runs on a version tag (for example 0.3.0, or 0.3.0-beta1): tests, then the
+# Runs on a version tag (for example 1.6.2, or 1.6.2-beta1): tests, then the
 # packager builds Durandal-<tag>.zip, uploads it to CurseForge and attaches it
 # to a GitHub release.
 #
@@ -7,12 +7,9 @@
 #     VERSION file and starts this workflow on it;
 #   - by a tag created by hand (GitHub: Releases > Create a new release).
 #
-# Needs, once:
-#   - the line "## X-Curse-Project-ID: <id>" in Durandal.toc
-#   - the repository secret CF_API_KEY (an API token from the CurseForge
-#     author account)
-# Without them the zip is still built and attached to the GitHub release;
-# only the CurseForge upload is skipped.
+# Needs, once, in the repository's settings (Secrets and variables > Actions):
+#   - CF_PROJECT_ID, the number of the CurseForge project (secret or variable)
+#   - CF_API_KEY, an API token from the CurseForge author account (secret)
 name: Release
 
 on:
@@ -46,3 +43,5 @@ jobs:
           fetch-depth: 0
       - name: Package and upload
         uses: BigWigsMods/packager@v2
+        with:
+          args: -p ${{ vars.CF_PROJECT_ID || secrets.CF_PROJECT_ID }}

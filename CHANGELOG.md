@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.1
+
+First public version.
+
+- Your Seal, your mana with what to keep for your heals, your cooldowns, your next hit and the effects of your talents, right under your character.
+- Your aura, Righteous Fury, Oath of Light and the blessing you gave to each ally, in one panel: one click gives it, the mouse over it lists the others. In a fight too, if you keep the panel on screen.
+- Cleansing: in a fight, what you can remove shows on the ally who has it, one click removes it.
+- Your best attack lit when it is ready, Hammer of Justice when it can stop a cast, a red bar when you fight without a Seal.
+- For a tank, a line that tells when your target attacks an ally. With Unsealed Wrath, the Seal to take next.
+- Played in game as Holy. Protection and Retribution come from the game's data and the guides: `/durandal report` gives a text to paste if something is wrong.
+
 ## 0.2.6
 
 - With the auras and blessings kept on screen in a fight, an ally who leaves the group goes from the panel at once. Their place stayed there in red, without a name, until the end of the fight. The ones who change places in the group are named again, and Oath of Light stays with the one who has it.

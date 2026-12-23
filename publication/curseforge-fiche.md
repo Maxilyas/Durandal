@@ -13,7 +13,7 @@
 | Lien des sources | https://github.com/Maxilyas/Durandal |
 | Lien des rapports de bug | https://github.com/Maxilyas/Durandal/issues |
 | Version de jeu du fichier | WoW Forever 1.60.1 |
-| Type du premier fichier | Beta : Protection et Vindicte n'ont pas encore été joués |
+| Type du premier fichier | Release (1.6.1) |
 | Notes de version | la section la plus récente de `CHANGELOG.md` |
 
 ## Images

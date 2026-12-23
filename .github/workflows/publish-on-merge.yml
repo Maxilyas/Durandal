@@ -2,10 +2,10 @@
 # the VERSION file. If no tag of that name exists yet, the tests run, the tag
 # is created and the Release workflow is started on it.
 #
-# To publish: change VERSION (for example 0.3.0, or 0.3.0-beta1 for a beta),
-# add the matching "## 0.3.0" section at the top of CHANGELOG.md, and merge.
+# To publish: change VERSION (for example 1.6.2, or 1.6.2-beta1 for a beta),
+# add the matching "## 1.6.2" section at the top of CHANGELOG.md, and merge.
 # A push that leaves VERSION alone publishes nothing, and neither does any push
-# as long as Durandal.toc has no "## X-Curse-Project-ID" line.
+# without a CurseForge project number (CF_PROJECT_ID, see release.yml).
 name: Publish on merge
 
 on:
@@ -30,6 +30,9 @@ jobs:
           fetch-depth: 0
       - name: Read the version to publish
         id: plan
+        env:
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID || secrets.CF_PROJECT_ID }}
+          HAS_CF_API_KEY: ${{ secrets.CF_API_KEY != '' }}
         run: sh .github/scripts/plan-release.sh
       - name: Install Lua 5.1
         if: steps.plan.outputs.publish == 'true'
