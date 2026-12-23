@@ -2,7 +2,7 @@
 
 # Durandal – HUD Paladin pour WoW Forever
 
-*[Read in English](README.md)*
+**[Télécharger sur CurseForge](https://www.curseforge.com/projects/1898037)** · *[Read in English](README.md)*
 
 **Frappez et soignez sans quitter le combat des yeux.** Durandal met tout votre paladin juste sous votre personnage : votre Sceau, votre mana avec ce qu'il faut garder pour soigner, vos recharges, vos bénédictions, et une lueur quand il y a quelque chose à faire.
 
