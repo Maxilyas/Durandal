@@ -4,7 +4,8 @@
 -- gave them and the time it has left. A click gives the usual one again; the
 -- mouse over it lists the others.
 --   gold edge   active          red     missing
---   amber edge  about to end    grey    off, and not expected
+--   amber edge  about to end    grey    missing, without a warning
+-- Which lines there are, and red or grey: ns.db.track, the same for each.
 local _, ns = ...
 
 local UI = ns.UI
@@ -18,6 +19,7 @@ ns.modules.group = group
 local GAP, LOW = 3, 300                        -- LOW: seconds left worth renewing
 local UNITS = { "player", "party1", "party2", "party3", "party4" }       -- in a raid: the player's own subgroup
 local LINES = { "aura", "fury", "oath", "player", "party1", "party2", "party3", "party4" }
+local KIND = { aura = "aura", fury = "fury", oath = "oath" }              -- [line] in ns.TRACKED; the others: "blessing"
 local marks = {}                               -- [line]
 group.marks = marks
 local update
@@ -82,7 +84,10 @@ local function active(effects, keys)
     return nil
 end
 
+local function followed(kind) return ns.db.track[kind] ~= "never" end
+
 local function auraLine(effects)
+    if not followed("aura") then return nil end
     local list = known(ns.PALADIN_AURAS)
     if #list == 0 then return nil end
     local memory = type(ns.db.prepMemory) == "table" and ns.db.prepMemory or {}
@@ -94,13 +99,11 @@ local function auraLine(effects)
     return { choice = choice, next = following, choices = list, left = left, active = key,
         idle = key ~= nil and key == choice.value }           -- casting it again could take it off
 end
--- Always there once known: lit when it is up, red when it is expected (a tank,
--- or whoever uses it), grey otherwise.
 local function furyLine(effects)
-    local list = ns.db.fury ~= "never" and known({ "righteousFury" }) or {}
+    local list = followed("fury") and known({ "righteousFury" }) or {}
     if #list == 0 then return nil end
     local left = effects.righteousFury
-    return { choice = list[1], choices = list, left = left, active = left and "righteousFury", off = not left and not ns.FuryWanted() }
+    return { choice = list[1], choices = list, left = left, active = left and "righteousFury" }
 end
 
 -- Oath of Light: one person at a time has it, the player included. The
@@ -108,7 +111,7 @@ end
 local oathWish
 local function keyOf(unit) return (nameOf(unit)) or unit end
 local function oathLine(effects)
-    local id = ns.db.oath and ns.KnownSpell("oathOfLight")
+    local id = followed("oath") and ns.KnownSpell("oathOfLight")
     if not id then return nil end
     local list, on, left = {}, nil, nil
     for _, unit in ipairs(UNITS) do
@@ -218,7 +221,7 @@ end
 local function paint(mark, line)
     mark.choice, mark.choices, mark.next, mark.unit, mark.idle = line.choice, line.choices, line.next, line.unit, line.idle
     mark.active, mark.who = line.active, line.who
-    mark.state = line.off and "off" or not line.active and "missing" or (line.left ~= true and line.left and line.left < LOW and "low") or "on"
+    mark.state = not line.active and (line.quiet and "off" or "missing") or (line.left ~= true and line.left and line.left < LOW and "low") or "on"
     local missing = mark.state == "missing"
     -- What is up, or what a click would give. For Oath of Light, active is a person.
     local shown = line.active and ns.SPELLS[line.active] and { spell = ns.KnownSpell(line.active) } or line.choice
@@ -241,11 +244,11 @@ end
 local function examples()
     local out = {}
     local auras, blessings = known(ns.PALADIN_AURAS), known(ns.BLESSINGS)
-    if auras[1] then out.aura = { choice = auras[1], left = true, active = auras[1].value } end
-    if ns.db.fury ~= "never" and ns.KnownSpell("righteousFury") then
+    if auras[1] and followed("aura") then out.aura = { choice = auras[1], left = true, active = auras[1].value } end
+    if followed("fury") and ns.KnownSpell("righteousFury") then
         out.fury = { choice = known({ "righteousFury" })[1], left = 1500, active = "righteousFury" }
     end
-    if ns.db.oath and ns.KnownSpell("oathOfLight") then
+    if followed("oath") and ns.KnownSpell("oathOfLight") then
         out.oath = { choice = { value = "party1", spell = ns.KnownSpell("oathOfLight") }, left = 2400, active = "party1", who = "party1",
             text = string.format(L.OATH_ON, L.GROUP_ALLY .. " 1"), class = "WARRIOR" }
     end
@@ -270,7 +273,7 @@ function group.Grid(key, room)
     if below > 0 then stepX = math.max(stepX, NAME_CELL + GAP) end
     local shift = below > 0 and (stepX - GAP - size) / 2 or 0
     -- Oath of Light has a second word under its name.
-    if key == "group" and below > 0 and detached and (tonumber(layout.perLine) or 0) > 0 and ns.db.oath and ns.KnownSpell("oathOfLight") then stepY = stepY + TAG end
+    if key == "group" and below > 0 and detached and (tonumber(layout.perLine) or 0) > 0 and followed("oath") and ns.KnownSpell("oathOfLight") then stepY = stepY + TAG end
     if room and row then stepY = stepY + room elseif room then stepX = stepX + room end
     return { size = size, row = row, names = names, beside = beside, below = below, stepX = stepX, stepY = stepY, shift = shift,
         perLine = detached and tonumber(layout.perLine) or 0, toLeft = ns.GrowsLeft(key) }
@@ -309,11 +312,12 @@ function update()
             if Bool(Call(UnitExists, unit)) == true then effects[unit] = ns.MyEffects(unit) end
         end
         if effects.player then
-            ns.WatchFury()
             wanted.aura, wanted.fury, wanted.oath = auraLine(effects.player), furyLine(effects.player), oathLine(effects)
             for _, unit in ipairs(UNITS) do wanted[unit] = allyLine(unit, effects[unit]) end
         end
     end
+    -- Missing: in red, or in grey for who does not want to be warned.
+    for key, line in pairs(wanted) do line.quiet = ns.db.track[KIND[key] or "blessing"] ~= "red" end
     local grid = group.Grid("group", ns.modules.cleanse:Beside())
     local size, names, row, perLine, shift = grid.size, grid.names, grid.row, grid.perLine, grid.shift
     local beside, below, stepX, stepY = grid.beside, grid.below, grid.stepX, grid.stepY

@@ -116,6 +116,17 @@ M.setCombat(false) M.advance(1.2)
 M.setCombat(true)
 check("on the new one the next time", cells.oath.slot.box.unit == "party2" and cells.oath.art.wash:IsShown())
 M.setCombat(false)
+-- Set to grey: no red in a fight either, even for what was up when it began
+ns.db.track.aura = "grey" M.advance(1.2)
+M.setCombat(true) M.advance(0.2)
+check("an aura set to grey: grey underneath", group.last.aura.state == "on" and cells.aura.art.__alpha == 1 and not cells.aura.art.wash:IsShown())
+check("the others stay red", cells.party2.art.wash:IsShown())
+M.setCombat(false)
+ns.db.track.aura = "never" M.advance(1.2)
+M.setCombat(true) M.advance(0.2)
+check("hidden: not in the fight either, and its place is closed up", cells.aura.art.__alpha == 0 and cells.fury.art.__alpha == 1)
+M.setCombat(false)
+ns.db.track.aura = "red" M.advance(1.2)
 
 -- As a row: under each ally
 ns.db.rowLayout.group = { mode = "row", x = 150, y = -20 } ns.RequestRebuild() M.advance(1.2)

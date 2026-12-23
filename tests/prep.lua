@@ -121,7 +121,9 @@ ns.db.oils = "always"
 M.player.talents, M.player.shield = BOOT.talents.protection, true
 BOOT.know({ 20928 })
 M.fire("PLAYER_TALENT_UPDATE") M.advance(1)
-expect("a tank: Righteous Fury too", "blessing aura fury oil")
+expect("a tank: no Righteous Fury unless asked for", "blessing aura oil")
+ns.db.track.fury = "red"
+expect("asked for", "blessing aura fury oil")
 check("cast with a click", click("fury") == "spell " .. FURY .. " on player", USED)
 expect("done", "blessing aura oil")
 

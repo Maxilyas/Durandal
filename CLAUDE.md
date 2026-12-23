@@ -51,19 +51,21 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 - **Avant un combat** : `Reminders.lua`, `Trinkets.lua`.
 - **Réglages** : `Options.lua`, `Preview.lua` (le HUD dessiné dans la fenêtre), `Edit.lua` (à la souris), `Share.lua` (réglages en texte), `Report.lua` (`/durandal report`).
 
+Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
+
 Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir se changer dans la fenêtre : `tests/options.lua` le vérifie. S'il prend une valeur parmi plusieurs, l'ajouter à `CHOICES` dans `Share.lua`.
 
 ## Ce qui est vu en jeu, et ce qui ne l'est pas
 
 **Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options.
 
-**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : temps de Forbearance sur les sorts bloqués et suivi rouge / gris / masqué du panneau (1.6.2), Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 
 ## Limites connues et idées
 
-- **Forbearance** est déclaré dans `Data.lua` mais ne peut pas s'afficher : c'est un effet néfaste, cherché parmi les effets bénéfiques. Le bon chemin est un minuteur tiré des lancers, montré sur les sorts qu'il bloque.
+- **Forbearance** (option `forbearance`, éteinte) est un minuteur tiré des lancers (`State.lua`), corrigé hors combat par ce que montre le jeu. En combat, celle que laisse la Bénédiction de protection d'un autre paladin n'est pas connue, ni celle d'un allié. L'ensemble Justice Battleplate (5 pièces : 10 secondes de moins) n'est pas compté : ses objets ne sont pas encore dans le client (1.60.1.71619).
 - Un allié arrivé pendant un combat n'a sa ligne qu'après.
 - Hammer of Justice s'allume aussi sur une cible insensible aux étourdissements : le jeu ne le dit pas.
 - Idées tirées des guides, à proposer avant de les faire : allumer Holy Light pendant Infusion of Light ; rappeler la bénédiction remplacée par Freedom, Protection ou Sacrifice ; marquer sur la barre de coup le moment où changer de Sceau est trop tard ; signaler Reckoning à 4 charges ; prévenir un non-tank qui garde Righteous Fury en groupe.

@@ -240,10 +240,9 @@ ns.defaults = {
         trinket = true,         -- the same: trinket to change
     },
     prep = { blessing = true, aura = true },       -- which of them, without the panel
-    fury = "auto",              -- Righteous Fury missing in red: "auto" (a tank, or whoever uses it) | "always"; "never": not shown
+    track = { aura = "red", fury = "grey", oath = "red", blessing = "red" },       -- each line of the panel, when missing: see ns.TRACKED
     groupNames = true,          -- names beside the icons of the panel
     groupClass = true,          -- and the class, in a corner of the icon
-    oath = true,                -- its line for Oath of Light
     groupCombat = false,        -- the panel stays in a fight
     forbearance = false,        -- its time left, on the spells it blocks
     swap = "auto",              -- when to change Seal; which one stores: "auto" (weapon speed) | "command" | "righteousness" | "never"
@@ -308,6 +307,10 @@ function ns.LoadSettings()
     mergeDefaults(DurandalCharDB, ns.defaults)
     ns.db = DurandalCharDB
     if type(ns.db.cleanse) == "boolean" then ns.db.modules.cleanse, ns.db.cleanse = ns.db.cleanse, nil end      -- 0.2.1
+    -- 1.6.1: these two had settings of their own. "auto" was the default: grey now.
+    if ns.db.fury == "always" then ns.db.track.fury = "red" elseif ns.db.fury == "never" then ns.db.track.fury = "never" end
+    if ns.db.oath == false then ns.db.track.oath = "never" end
+    ns.db.fury, ns.db.oath = nil, nil
     if not fresh and ns.db.welcomed == nil then ns.db.welcomed = true end
 end
 

@@ -1,5 +1,5 @@
 -- Durandal: what to do before a fight, out of combat only (where everything
--- can be read): a blessing, an aura, Righteous Fury for a tank, an oil or a
+-- can be read): a blessing, an aura, Righteous Fury if asked for, an oil or a
 -- stone on the weapon, and a trinket to change (chosen in Trinkets.lua). One
 -- small marker each, left of the mana bar or wherever the player moved them.
 -- A click casts it or puts it on; the mouse over it lists the other choices.
@@ -34,28 +34,8 @@ local function active(kind)
     return nil
 end
 
--- Righteous Fury: a tank's, and that of whoever uses it. It is remembered
--- once seen; taken off long before its end, it is no longer wanted.
-local furyEnds
-local function watchFury()
-    local key, left = active("fury")
-    if key == false then return end                -- hidden for now
-    if left then
-        ns.db.prepMemory = type(ns.db.prepMemory) == "table" and ns.db.prepMemory or {}
-        ns.db.prepMemory.fury = true
-    elseif furyEnds and GetTime() < furyEnds - 60 and type(ns.db.prepMemory) == "table"
-        and not Bool(Call(UnitIsDeadOrGhost, "player")) then
-        ns.db.prepMemory.fury = false
-    end
-    furyEnds = left and left ~= true and GetTime() + left or nil
-end
-ns.WatchFury = watchFury
-ns.On("PLAYER_DEAD", function() furyEnds = nil end)
-function ns.FuryWanted()
-    if ns.db.fury == "never" or not ns.KnownSpell("righteousFury") then return false end
-    if ns.db.fury == "always" or (ns.build and ns.build.tank) then return true end
-    return type(ns.db.prepMemory) == "table" and ns.db.prepMemory.fury == true
-end
+-- Righteous Fury: only for who wants to be warned (same setting as the panel).
+local function furyWanted() return ns.db.track.fury == "red" and ns.KnownSpell("righteousFury") ~= nil end
 
 ---------------------------------------------------------------------------
 -- What is on the weapon: seconds left, true without a readable time, nil
@@ -182,13 +162,12 @@ local function wantedHere(when)
     return true
 end
 
--- Is this kind of reminder for this character? Righteous Fury: tanks only,
--- unless asked for.
+-- Is this kind of reminder for this character?
 function ns.ReminderOn(kind)
     if kind == "trinket" then return ns.db.modules.trinket end
     if not ns.db.modules.prep or ns.db.prep[kind] == false then return false end
     if kind ~= "oil" and ns.db.modules.group then return false end          -- the panel shows them (Group.lua)
-    if kind == "fury" then return ns.FuryWanted() end
+    if kind == "fury" then return furyWanted() end
     if kind == "oil" then return ns.db.oils ~= "never" end
     return #choices(kind) > 0
 end
@@ -196,7 +175,7 @@ end
 -- Drawn in the options window, even while the part is switched off.
 function ns.ReminderInPreview(kind)
     if ns.db.prep[kind] == false or (kind ~= "oil" and ns.db.modules.group) then return false end
-    if kind == "fury" then return ns.FuryWanted() end
+    if kind == "fury" then return furyWanted() end
     if kind == "oil" then return ns.db.oils ~= "never" end
     return true
 end
@@ -455,7 +434,6 @@ end
 
 function update()
     if not reminders.frame then return end
-    watchFury()
     local moving = not ns.db.locked and not ns.InCombat() and not ns.state.combat
     if moving and ns.Edit.IsDragging() then return end
     local wanted = moving and examples() or missing()

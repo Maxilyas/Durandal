@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2
+
+- Righteous Fury is no longer red when it is missing, for anyone, tanks included: it is grey. To be warned in red again: `/durandal`, click the blessings panel, "What to follow". If you had chosen "Always" or "Never", nothing changes for you.
+- The same choice for your aura, Oath of Light and your blessings: red or grey when it is missing, or no line at all (blessings always have theirs). They stay red unless you change them.
+- New option, off by default: the time left on Forbearance, on the spells it blocks (Divine Shield, Divine Protection, Templar's Bulwark, Blessing of Protection), with a red edge. `/durandal`, click the utility row, "Details".
+
 ## 1.6.1
 
 First public version.

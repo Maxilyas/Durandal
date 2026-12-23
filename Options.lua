@@ -492,7 +492,7 @@ local PART_SWITCHES = {
     main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
     util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } },
         { "DETAILS", { "FORBEARANCE", db, "forbearance", { "divineShield", "divineProtection", "templarsBulwark", "blessingOfProtection" } } } },
-    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" }, { "GROUP_OATH", db, "oath", { "oathOfLight" } } },
+    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" } },
         { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" } } },
 }
 -- An alert about spells is only offered to who knows one of them.
@@ -502,6 +502,21 @@ local function offered(entry)
         if ns.KnownSpell(key) then return true end
     end
     return false
+end
+
+-- A line of the panel: its name, then red, grey or hidden (ns.TRACKED).
+local TRACK_CHOICE = 82
+local TRACK_LABEL = SIDE - 3 * TRACK_CHOICE - 6             -- three choices end at the right edge
+local function trackLine(page, parent, kind)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(SIDE, 28)
+    local text = C.Label(f, 12, COLORS.text, "REMINDER_" .. kind)
+    text:SetPoint("LEFT", f, "LEFT", 0, 0)
+    local choices = {}
+    for i, value in ipairs(ns.TRACKED[kind]) do choices[i] = { value, "TRACK_" .. value } end
+    local function track() return ns.db.track end
+    C.Segments(page, f, #choices * TRACK_CHOICE + 6, choices, getter(track, kind), setter(track, kind)):SetPoint("LEFT", f, "LEFT", TRACK_LABEL, 0)
+    return f
 end
 
 local function buildPart(parent, key)
@@ -548,6 +563,9 @@ local function buildPart(parent, key)
         for _, kind in ipairs({ "blessing", "aura" }) do
             column:Add(C.SwitchLine(page, frame, SIDE, "PREP_" .. kind, getter(prep, kind), setter(prep, kind)), 6, nil, alone)
         end
+        column:Add(C.SwitchLine(page, frame, SIDE, "REMINDER_fury", function() return ns.db.track.fury == "red" end,
+            function(v) ns.db.track.fury = v and "red" or "grey" apply() end), 6, nil,
+            function() return alone() and ns.KnownSpell("righteousFury") ~= nil end)
         local panel = note(frame, SIDE, "PREP_PANEL")
         column:Add(panel, 12, panel.Fit, function() return ns.db.modules.group end)
         column:Add(heading(frame, "OILS"), 16)
@@ -558,10 +576,13 @@ local function buildPart(parent, key)
     end
 
     if key == "group" then
-        column:Add(heading(frame, "FURY"), 16)
-        column:Add(C.Segments(page, frame, SIDE, { { "auto", "FURY_auto" }, { "always", "WHEN_always" }, { "never", "WHEN_never" } },
-            getter(db, "fury"), setter(db, "fury")), 8)
-        local help = note(frame, SIDE, "FURY_HELP")
+        column:Add(heading(frame, "TRACK"), 16)
+        local spellOf = { fury = "righteousFury", oath = "oathOfLight" }
+        for i, kind in ipairs(ns.TRACK_ORDER) do
+            column:Add(trackLine(page, frame, kind), i == 1 and 8 or 5, nil,
+                function() return spellOf[kind] == nil or ns.KnownSpell(spellOf[kind]) ~= nil end)
+        end
+        local help = note(frame, SIDE, "TRACK_HELP")
         column:Add(help, 8, help.Fit)
     end
 
