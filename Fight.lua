@@ -111,7 +111,7 @@ local function kept(line)
     return fight.enabled and ns.modules.group.last and ns.modules.group.last[line] or nil
 end
 
--- Without the effect: red, or grey when it is not expected.
+-- Without the effect: red, or grey, as on the panel.
 local function paint(cell)
     local group, now, art = ns.modules.group, kept(cell.line), cell.art
     -- An ally who left during the fight goes at once, not at its end.
@@ -121,7 +121,7 @@ local function paint(cell)
     cell.name:SetShown(now ~= nil and ns.db.groupNames and true or false)
     if cell.tag then cell.tag:SetAlpha(now and 1 or 0) end
     if not now then return end
-    local off = now.line.off or cell.unsure
+    local off = now.line.quiet or cell.unsure
     art.wash:SetShown(not off)
     if off then art:SetBorderColor(0, 0, 0, 1) art.icon:SetVertexColor(0.45, 0.45, 0.48)
     else art:SetBorderColor(1, 0.16, 0.14, 1) art.icon:SetVertexColor(1, 1, 1) end

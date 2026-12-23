@@ -111,10 +111,10 @@ M.point(nil)
 M.player.auras[1328548] = nil M.party[2].auras[1328548] = { M.time + 3600, 3600 }
 look()
 check("then on that one", marks.oath.who == "party2" and marks.oath.active == "Mage" and marks.oath.name.__text:match("Oath|r Mage$"))
-ns.db.oath = false
+ns.db.track.oath = "never"
 look()
 check("can be switched off", not marks.oath:IsShown())
-ns.db.oath = true
+ns.db.track.oath = "red"
 M.party[2].auras[1328548] = nil
 M.player.known[1328548] = nil M.fire("SPELLS_CHANGED") M.advance(1)
 
@@ -141,17 +141,34 @@ expect("followed as soon as it is used", "aura:concentrationAura fury:righteousF
 M.player.auras[FURY] = { M.time + 200, 1800 }
 check("about to end", look():find("fury:righteousFury!", 1, true) ~= nil)
 M.player.auras[FURY] = { M.time + 5, 1800 } look() M.advance(5)
-check("ended by itself: asked for", look():find("fury:none", 1, true) ~= nil)
+check("ended: grey, no alarm by default, whatever the build", look():find("fury:off", 1, true) ~= nil and not marks.fury.wash:IsShown())
 check("one click", click("fury") == "spell " .. FURY .. " on player", USED)
 look()
 M.player.auras[FURY] = nil
-look() M.advance(2)
-check("taken off by the player: grey, no longer red", look():find("fury:off", 1, true) ~= nil, look())
-ns.db.fury = "always" ns.RequestRebuild()
-check("always", look():find("fury:none", 1, true) ~= nil)
-ns.db.fury = "never" M.player.auras[FURY] = { M.time + 1800, 1800 } ns.RequestRebuild()
-check("never", look():find("fury", 1, true) == nil)
-ns.db.fury = "auto"
+
+-- Every line has the same choice: red, grey or none
+M.player.known[1328548] = true M.fire("SPELLS_CHANGED") M.advance(1)
+local auras = {}
+for id, one in pairs(M.player.auras) do auras[id] = one end
+local EFFECTS = { aura = { CONCENTRATION, "aura" }, fury = { FURY, "fury" }, oath = { 1328548, "oath" }, blessing = { WISDOM, "player" } }
+for _, kind in ipairs(ns.TRACK_ORDER) do
+    local id, mark, was = EFFECTS[kind][1], marks[EFFECTS[kind][2]], ns.db.track[kind]
+    local got = {}
+    for _, how in ipairs(ns.TRACKED[kind]) do
+        ns.db.track[kind] = how
+        for _, up in ipairs({ false, true }) do
+            M.player.auras[id] = up and { M.time + 1800, 1800 } or nil
+            look()
+            got[#got + 1] = mark:IsShown() and mark.state .. (mark.wash:IsShown() and "+veil" or "") or "none"
+        end
+    end
+    local want = "missing+veil on off on" .. (kind ~= "blessing" and " none none" or "")
+    check(kind .. ": red, grey" .. (kind ~= "blessing" and ", hidden" or ""), table.concat(got, " ") == want, table.concat(got, " "))
+    ns.db.track[kind], M.player.auras[id] = was, auras[id]
+end
+check("grey only for Righteous Fury unless changed", ns.db.track.aura == "red" and ns.db.track.fury == "grey" and ns.db.track.oath == "red" and ns.db.track.blessing == "red")
+M.player.known[1328548] = nil M.fire("SPELLS_CHANGED") M.advance(1)
+look()
 
 -- In a fight, hidden HUD
 M.setCombat(true) M.advance(2)

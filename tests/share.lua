@@ -57,6 +57,7 @@ db.x, db.y, db.scale, db.width, db.alphaCombat, db.alphaIdle = -12.5, 203.25, 1.
 db.oils, db.trinkets = "never", "instance"
 db.visibility, db.theme, db.auraMode, db.glowColor, db.glowSize, db.reserve = "target", "dawn", "model", "cyan", 1.7, 4
 db.lowMana = 0.35
+db.track.aura, db.track.fury, db.track.oath, db.track.blessing = "never", "red", "grey", "grey"
 db.modules.util = true
 for key, size in pairs(db.sizes) do db.sizes[key] = size + 3 end
 db.customBuffs, db.customSpells, db.customItems = "20572, 26297", "20549", "8529,5634"
@@ -145,6 +146,12 @@ check("wrong kinds and unknown choices are ignored", picture() == fresh)
 import("language=sfrFR;locked=b0;previous=sboo;welcomed=b0;trinketsMoved=b0;nothing=b1;modules/hack=b1;builds=b1;sizes=n3")
 check("what is not a setting is ignored", picture() == fresh and ns.db.language == "auto" and ns.db.locked == true and ns.db.nothing == nil
     and ns.db.modules.hack == nil and type(ns.db.builds) == "table" and type(ns.db.sizes) == "table")
+local T = import("fury=salways;oath=b0") and ns.db.track
+check("a text of 1.6.1: these choices are kept", T.fury == "red" and T.oath == "never" and T.aura == "red" and ns.db.fury == nil and ns.db.oath == nil)
+T = import("fury=snever") and ns.db.track
+check("the other one too", T.fury == "never" and T.oath == "red")
+import("fury=sauto;oath=b1;track/aura=sblue;track/blessing=snever;track/moon=sred;track/oath=b0")
+check("unknown choices are ignored", picture() == fresh)
 import("customSpells=s20572|Hspell:1|h, os.exit() 99;customBuffs=s" .. ("1"):rep(900))
 check("lists of numbers hold only numbers", ns.db.customSpells:match("^[%d,%s]*$") ~= nil and #ns.db.customBuffs <= 200, ns.db.customSpells)
 import("builds/nobuild/spells/hammerOfJustice=b0;builds/shockadin/evil/hammerOfJustice=b0;builds/shockadin/place/hammerOfJustice/row=smoon;builds/shockadin/place/hammerOfJustice/fn=n1;"
@@ -153,6 +160,14 @@ check("places that lead nowhere are ignored", ns.db.builds.nobuild == nil and ns
     and ns.db.rowLayout.util.x == nil and (ns.db.builds.shockadin == nil or next(ns.db.builds.shockadin.place) == nil))
 ns.RequestRebuild() M.advance(1)
 check("the HUD still stands", ns.modules.main.frame:IsShown() and #ns.Edit.RowItems("util") == 5)
+
+-- Settings saved by 1.6.1
+local function saved(old) DurandalCharDB = old ns.LoadSettings() return ns.db.track.fury .. " " .. ns.db.track.oath .. " " .. ns.db.track.aura .. " " .. ns.db.track.blessing end
+check("saved by 1.6.1, never changed: Righteous Fury in grey now, the rest as it was", saved({ fury = "auto", oath = true }) == "grey red red red", saved({ fury = "auto", oath = true }))
+check("red had been asked for: kept", saved({ fury = "always", oath = true }) == "red red red red")
+check("hidden: kept", saved({ fury = "never", oath = false }) == "never never red red")
+ns.LoadSettings()
+check("only once", ns.db.fury == nil and ns.db.oath == nil and ns.db.track.fury == "never")
 
 -- The page of the window --------------------------------------------------------------------
 ns.ResetSettings() ns.db.welcomed = true

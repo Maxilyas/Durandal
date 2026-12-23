@@ -120,6 +120,12 @@ ns.BLESSINGS = { "blessingOfMight", "blessingOfWisdom", "blessingOfKings" }
 -- The blessing offered to an ally until the player gives another one.
 ns.CLASS_BLESSING = { WARRIOR = "blessingOfMight", ROGUE = "blessingOfMight", HUNTER = "blessingOfMight", SHAMAN = "blessingOfWisdom",
     DRUID = "blessingOfWisdom", MAGE = "blessingOfWisdom", PRIEST = "blessingOfWisdom", WARLOCK = "blessingOfWisdom", PALADIN = "blessingOfWisdom" }
+-- The lines of the blessings panel, all set the same way (ns.db.track[kind]):
+-- "red" or "grey" when it is missing, "never" for no line. A new kind of line
+-- goes here, in ns.defaults and in the texts. Blessings always have theirs:
+-- cleansing stands on them.
+ns.TRACK_ORDER = { "aura", "fury", "oath", "blessing" }
+ns.TRACKED = { aura = { "red", "grey", "never" }, fury = { "red", "grey", "never" }, oath = { "red", "grey", "never" }, blessing = { "red", "grey" } }
 ns.PALADIN_AURAS = { "devotionAura", "retributionAura", "concentrationAura", "shadowResistanceAura", "frostResistanceAura", "fireResistanceAura" }
 
 -- Stops the target's cast (a stun).
@@ -264,7 +270,7 @@ ns.THEME_ORDER = { "holy", "protection", "retribution", "dawn", "paladin", "emer
 --   cost     whose cost is marked on the mana bar, added up
 --   heal     whose mana is kept in reserve (not for a tank)
 --   blessing, aura   offered first
---   tank     Righteous Fury is expected
+--   tank     aggro is followed
 -- T: talent ranks (0 when absent).
 ---------------------------------------------------------------------------
 local function has(T, key) return (T[key] or 0) > 0 end

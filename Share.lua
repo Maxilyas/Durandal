@@ -41,7 +41,6 @@ local CHOICES = {
     visibility = set({ "always", "target", "combat" }),
     auraMode = set({ "auto", "native", "model" }),
     oils = set({ "always", "instance", "never" }),
-    fury = set({ "auto", "always", "never" }),
     threat = set({ "auto", "always" }),
     swap = set({ "auto", "command", "righteousness", "never" }),
     trinkets = set({ "always", "instance" }),
@@ -49,6 +48,10 @@ local CHOICES = {
     glowColor = set(UI.HIGHLIGHT_ORDER),
 }
 CHOICES.theme.auto = true
+local TRACK = {}
+for kind, choices in pairs(ns.TRACKED) do TRACK[kind] = set(choices) end
+-- Texts made by 1.6.1 and before: what became of these settings.
+local OLD = { ["fury=salways"] = "track/fury=sred", ["fury=snever"] = "track/fury=snever", ["oath=b0"] = "track/oath=snever" }
 local MODES = set({ "stack", "row", "column" })
 local GROWTH = set({ "right", "left" })
 local REMINDERS = set({ "blessing", "aura", "fury", "oil", "trinket" })
@@ -269,6 +272,8 @@ local function applyValue(db, path, value)
         if default == nil or type(value) ~= type(default) then return end
         if type(value) == "boolean" then
             db[group][rest] = value
+        elseif group == "track" then
+            if TRACK[rest][value] then db.track[rest] = value end
         elseif group == "sizes" then
             db.sizes[rest] = number(value, SIZE)
         end
@@ -305,7 +310,7 @@ function ns.ImportSettings(text)
     local fresh = {}
     ns.MergeDefaults(fresh, ns.defaults)
     for line in body:gmatch("[^;]+") do
-        local path, raw = line:match("^([%w/:]+)=(.*)$")
+        local path, raw = (OLD[line] or line):match("^([%w/:]+)=(.*)$")
         local value = raw and decode(raw)
         if value ~= nil then applyValue(fresh, path, value) end
     end
