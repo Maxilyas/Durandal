@@ -60,9 +60,9 @@ Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir 
 
 ## Ce qui est vu en jeu, et ce qui ne l'est pas
 
-**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance hors combat.
+**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance sur les sorts bloqués, en combat et hors combat (1.6.2).
 
-**Pas encore confirmé** : temps de Forbearance en combat (corrigé après un premier essai en jeu, 1.6.2), Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 
