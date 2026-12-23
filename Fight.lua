@@ -6,7 +6,7 @@ local _, ns = ...
 
 local UI = ns.UI
 local Click = ns.Click
-local Method = ns.Method
+local Call, Bool, Method = ns.Call, ns.Bool, ns.Method
 
 local fight = { key = "fight", cells = {} }
 ns.modules.fight = fight
@@ -114,6 +114,8 @@ end
 -- Without the effect: red, or grey when it is not expected.
 local function paint(cell)
     local group, now, art = ns.modules.group, kept(cell.line), cell.art
+    -- An ally who left during the fight goes at once, not at its end.
+    if now and isUnit[cell.line] and Bool(Call(UnitExists, cell.unit)) ~= true then now = nil end
     cell.there = now ~= nil
     art:SetAlpha(now and 1 or 0)
     cell.name:SetShown(now ~= nil and ns.db.groupNames and true or false)
@@ -126,8 +128,29 @@ local function paint(cell)
     local texture = Click.Picture(now.line.choice)
     if texture then pcall(art.icon.SetTexture, art.icon, texture) end
     Method(art.icon, "SetDesaturated", true)
-    art.badge:SetShown(now.line.who ~= nil and ns.db.groupClass and UI.ClassIcon(art.badge.icon, group.ClassOf(now.line.who)))
+    art.badge:SetShown(now.line.who ~= nil and not cell.unsure and ns.db.groupClass and UI.ClassIcon(art.badge.icon, group.ClassOf(now.line.who)))
     group.WriteName(cell.name, cell.line, now.line, now.state)
+    if cell.unsure and cell.gone then cell.name:SetText("") end
+end
+
+-- Someone came, left or changed places during the fight. Oath of Light goes on
+-- with the person who had it; if that one left, nobody is said to have it.
+local function regroup()
+    local now, cell = kept("oath"), cells.oath
+    if now and cell and now.line.who then
+        local name, found = now.line.active or now.line.choice.value, nil
+        for _, unit in ipairs(ns.modules.group.UNITS) do
+            if Bool(Call(UnitExists, unit)) == true and ns.Plain(Call(UnitName, unit)) == name then found = unit break end
+        end
+        cell.gone = found == nil
+        if found then
+            now.line.who = found
+            if cell.slot then ns.SetGameAura(cell.slot, true, found) end
+        else
+            cell.unsure = true
+        end
+    end
+    for _, other in pairs(cells) do ns.RefreshGameAura(other.slot) end      -- the game does not look at the group by itself
 end
 
 local function show()
@@ -137,7 +160,7 @@ local function refresh()
     if not frame then return end
     local free, grid = not ns.InCombat(), ns.modules.group.grid
     for line, cell in pairs(cells) do
-        if free then cell.unsure = nil end
+        if free then cell.unsure, cell.gone = nil, nil end
         paint(cell)
         if free then
             local now = kept(line)
@@ -159,7 +182,10 @@ ns.Listen("INIT", function()
     frame:SetSize(1, 1)
     frame:SetAlpha(0)
     Method(frame, "SetIgnoreParentAlpha", true)
-    ns.On("GROUP_ROSTER_UPDATE", refresh)
+    ns.On("GROUP_ROSTER_UPDATE", function()
+        if ns.InCombat() then regroup() end
+        refresh()
+    end)
     ns.Listen("COMBAT", function(inCombat)
         if inCombat then
             show()

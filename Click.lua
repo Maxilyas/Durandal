@@ -403,6 +403,20 @@ local OPEN = [[
 ]]
 local BEFORE, AFTER = [[ return nil, true ]], [[ if not down then self:GetParent():Hide() end ]]
 
+-- A button for an ally goes away with them, also in a fight: the game looks
+-- after it. unit nil: it no longer depends on anybody.
+local function follow(button, unit)
+    if unit and not unit:match("^party%d$") then unit = nil end
+    if button.follows == unit then return end
+    if button.follows and UnregisterStateDriver then pcall(UnregisterStateDriver, button, "visibility") end
+    button.follows = unit
+    if unit and RegisterStateDriver then pcall(RegisterStateDriver, button, "visibility", "[@" .. unit .. ",exists] show; hide") end
+end
+local function putAway(button)
+    follow(button, nil)
+    button:Hide()
+end
+
 -- The list of a cell. nil: this client cannot do it, the click remains.
 local function fightList(button)
     if button.list ~= nil then return button.list or nil end
@@ -456,8 +470,9 @@ local function fillList(button, cell, choices, unit)
         one:SetAttribute("spell", choice.spell)
         one:SetAttribute("unit", choice.unit or unit)
         one:Show()
+        follow(one, choice.unit)
     end
-    for i = #choices + 1, #frame.buttons do frame.buttons[i]:Hide() end
+    for i = #choices + 1, #frame.buttons do putAway(frame.buttons[i]) end
 end
 
 -- wide, high: what is clicked too, right of the cell and under it. Without a
@@ -471,7 +486,7 @@ function Click.InFight(cell, spell, unit, wide, high, choices)
     choices = choices and #choices > 1 and choices or nil
     local button = cell.button
     if not (spell or choices) then
-        if button then button:Hide() end
+        if button then putAway(button) end
         return
     end
     if button == nil then
@@ -498,7 +513,7 @@ function Click.InFight(cell, spell, unit, wide, high, choices)
     if not button then return end
     if not driven then driven = drive() end
     local at, k = boxOf(cell, arena)
-    if not at then button:Hide() return end
+    if not at then putAway(button) return end
     local shown = 0
     for _, mark in ipairs(Click.marks) do if mark:IsShown() then shown = shown + 1 end end
     local parts = { string.format("%s@%s %.1f %.1f %.1f %.1f %d %d %d", tostring(spell), unit, at[1], at[2], at[3], at[4], wide, high, choices and shown + (cell.after or 0) * 100 or 0) }
@@ -524,6 +539,7 @@ function Click.InFight(cell, spell, unit, wide, high, choices)
         end
     end
     button:Show()
+    follow(button, cell.unit)
 end
 -- Left open at the end of a fight: closed for the next one.
 function Click.CloseInFight()

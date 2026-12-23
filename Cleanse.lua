@@ -121,7 +121,10 @@ ns.Listen("INIT", function()
     frame:SetSize(1, 1)
     frame:SetAlpha(0)
     Method(frame, "SetIgnoreParentAlpha", true)
-    ns.On("GROUP_ROSTER_UPDATE", refresh)
+    ns.On("GROUP_ROSTER_UPDATE", function()
+        refresh()
+        for _, cell in pairs(cells) do ns.RefreshGameAura(cell.slot) end        -- the game does not look at the group by itself
+    end)
     ns.Listen("COMBAT", function(inCombat)
         if inCombat then show() else refresh() end       -- after it: who came or left meanwhile
         for _, cell in pairs(cells) do ns.RefreshGameAura(cell.slot) end

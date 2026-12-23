@@ -395,7 +395,22 @@ function impl:SetAttribute(name, value)
     plainAttribute(self, name, value)
     if #M.blocked == before then self.__attributes = self.__attributes or {} self.__attributes[name] = value end
 end
+-- "[@party1,exists] show; hide": looked at by the game whenever the group changes.
+M.followers = {}
+local function followGroup() for frame, n in pairs(M.followers) do frame.__shown = M.party[n] ~= nil end end
+M.followGroup = followGroup
+function UnregisterStateDriver(frame, state)
+    assert(state == "visibility" and not M.combat)
+    M.followers[frame] = nil
+end
 function RegisterStateDriver(frame, state, rule)
+    local n = tostring(rule):match("^%[@party(%d),exists%] show; hide$")
+    if n then
+        assert(not M.combat, "RegisterStateDriver in combat")
+        M.followers[frame] = tonumber(n)
+        followGroup()
+        return
+    end
     assert(state == "visibility" and (rule == "[combat] hide; show" or rule == "[combat] show; hide"))
     M.drivers[#M.drivers + 1] = frame
     frame.__rule = rule
@@ -558,7 +573,7 @@ function UnitAffectingCombat() return M.combat end
 M.party = {}
 local function ally(unit) return M.party[tonumber(tostring(unit):match("^party(%d)$") or "")] end
 function UnitClass(unit) local a = ally(unit) if a then return a.class, a.class, 1 end return "Paladin", M.player.class, 2 end
-function UnitName(unit) local a = ally(unit) if a then return S(a.name) end return "Someone" end
+function UnitName(unit) local a = ally(unit) if a then return M.plainNames and a.name or S(a.name) end return "Someone" end
 function UnitIsConnected(unit) local a = ally(unit) return not (a and a.offline) end
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 } }
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 } }
@@ -860,6 +875,7 @@ C_Spell = {
 -- Drivers
 ---------------------------------------------------------------------------
 function M.fire(event, ...)
+    if event == "GROUP_ROSTER_UPDATE" then M.followGroup() end
     for _, f in ipairs(M.frames) do
         local reg = f.__events and f.__events[event]
         local handler = f.__scripts.OnEvent

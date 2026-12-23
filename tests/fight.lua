@@ -133,6 +133,37 @@ check("several columns: room for it between them", bx > other and bx < px - 11, 
 M.setCombat(false)
 ns.db.rowLayout.group = { mode = "stack" }
 
+-- Seen in game: an ally leaves during the fight
+M.party = { { name = "Tank", class = "WARRIOR", auras = {} }, { name = "Mage", class = "MAGE", auras = { [1328548] = { M.time + 3000, 3600 } } }, { name = "Late", class = "MAGE", auras = {} } }
+M.fire("GROUP_ROSTER_UPDATE") M.advance(1.2)
+M.setCombat(true) M.advance(1)
+check("before: everyone", cells.party3.art.__alpha == 1 and cells.party3.button:IsShown() and cells.oath.slot.box.unit == "party2")
+M.plainNames = true                             -- allies can be told apart in the fight
+table.remove(M.party, 1)
+M.fire("GROUP_ROSTER_UPDATE") M.advance(0.3)
+check("one leaves: a line less at once, the last one", cells.party3.art.__alpha == 0 and not cells.party3.name:IsShown() and cells.party2.art.__alpha == 1)
+check("no button left where nobody stands", not cells.party3.button:IsShown() and cells.party2.button:IsShown())
+check("nor to cleanse", cleanse.cells.party3.art.__alpha == 0 and not cleanse.cells.party3.button:IsShown())
+check("the others have changed places: named again", cells.party1.name.__text == "Mage" and cells.party2.name.__text == "Late", cells.party1.name.__text)
+check("Oath of Light goes on with the one who had it", cells.oath.slot.box.unit == "party1" and cells.oath.art.wash:IsShown(), cells.oath.slot.box.unit)
+M.party = {}
+M.fire("GROUP_ROSTER_UPDATE") M.advance(0.3)
+check("all leave: only the player's lines", cells.party1.art.__alpha == 0 and cells.party2.art.__alpha == 0 and cells.player.art.__alpha == 1)
+check("nobody has Oath of Light any more: grey, no name", not cells.oath.art.wash:IsShown() and cells.oath.name.__text == "" and not cells.oath.art.badge:IsShown())
+check("nothing refused by the game", #M.blocked == 0 and (M.forbiddenHits or 0) == 0, table.concat(M.blocked, " "))
+M.party = { { name = "Back", class = "MAGE", auras = {} } }
+M.fire("GROUP_ROSTER_UPDATE") M.advance(0.3)
+check("someone takes the place: back, with the button", cells.party1.art.__alpha == 1 and cells.party1.name.__text == "Back" and cells.party1.button:IsShown())
+M.setCombat(false) M.advance(1.2)
+M.plainNames = false                            -- the game hides who is who
+M.party = { { name = "Tank", class = "WARRIOR", auras = {} }, { name = "Mage", class = "MAGE", auras = { [1328548] = { M.time + 3000, 3600 } } } }
+M.fire("GROUP_ROSTER_UPDATE") M.advance(1.2)
+M.setCombat(true) M.advance(1)
+table.remove(M.party, 1)
+M.fire("GROUP_ROSTER_UPDATE") M.advance(0.3)
+check("names hidden: no guess about Oath of Light, no error", not cells.oath.art.wash:IsShown() and cells.party2.art.__alpha == 0 and cells.party1.art.__alpha == 1)
+M.setCombat(false) M.advance(1.2)
+
 M.party = {} M.fire("GROUP_ROSTER_UPDATE") ns.RequestRebuild() M.advance(1.2)
 M.setCombat(true)
 check("alone: only the player's lines", cells.player.art.__alpha == 1 and cells.party1.art.__alpha == 0 and not cells.party1.button:IsShown() and cleanse.cells.party1.art.__alpha == 0)

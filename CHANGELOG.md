@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- With the auras and blessings kept on screen in a fight, an ally who leaves the group goes from the panel at once. Their place stayed there in red, without a name, until the end of the fight. The ones who change places in the group are named again, and Oath of Light stays with the one who has it.
+
 ## 0.2.5
 
 - Hammer of Justice only lights up during the target's cast when that target is within reach. The colour of the cast bar and the sound follow the same rule: red means that you can stop it now.
