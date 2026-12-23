@@ -17,7 +17,7 @@ local C = ns.Controls
 local COLORS = C.COLORS
 local Preview = ns.Preview
 
-local WIDTH, HEIGHT = 820, 610
+local WIDTH, HEIGHT = 900, 700           -- every page of "My HUD" fits without scrolling (tests/pages.lua)
 local HEAD = 50
 local STAGE = 372                       -- width of the preview side
 local SIDE = WIDTH - STAGE - 28 - 34    -- width of the settings side
@@ -233,7 +233,7 @@ end
 ---------------------------------------------------------------------------
 -- Block: the icons of a part
 ---------------------------------------------------------------------------
-local COLUMNS = 6
+local COLUMNS = 7
 local CELL, CELL_ICON, CELL_HEIGHT = SIDE / COLUMNS, 36, 68
 
 local function cellClick(self)
@@ -333,13 +333,13 @@ local function iconBlock(page, parent, partKey)
     end
     local help = C.Label(f, 11, COLORS.soft)
     help:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -34)
-    help:SetWidth(SIDE)
-    local auto = C.Button(f, 210, 24, "ICONS_AUTO", "plain", function()
+    local auto = C.Link(page, f, "ICONS_AUTO", function()
         for _, rowName in ipairs(GROUPS[partKey]) do
             for _, entry in ipairs(candidates(rowName)) do entry.store[entry.key] = nil end
         end
         apply()
     end)
+    auto:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -32)
     local cells, titles = {}, {}
     f.Refresh = function()
         local color = COLORS.soft
@@ -349,6 +349,7 @@ local function iconBlock(page, parent, partKey)
             color = (shown.bad or shown.picked) and COLORS.warn or COLORS.text
         end
         help:SetText(text)
+        help:SetWidth(shown.order and SIDE or SIDE - auto:GetWidth() - 12)
         help:SetTextColor(color[1], color[2], color[3])
         for _, cell in ipairs(cells) do cell:Hide() end
         local used, y, chosen = 0, -34 - math.max(16, C.TextHeight(help, 11, SIDE) + 4), false
@@ -390,16 +391,10 @@ local function iconBlock(page, parent, partKey)
                 tallest = math.max(tallest, C.TextHeight(cell.name, 10, CELL - 4))
             end
             y = y - math.ceil(count / COLUMNS) * CELL_HEIGHT
-            if count > 0 then y = y + math.max(0, CELL_HEIGHT - CELL_ICON - 8 - tallest) end
+            if count > 0 then y = y + math.max(0, CELL_HEIGHT - CELL_ICON - 12 - tallest) end
         end
         if used == 0 then help:SetText(L.ICONS_NONE) end
         auto:SetShown(chosen)
-        if chosen then
-            auto:ClearAllPoints()
-            auto:SetPoint("TOPLEFT", f, "TOPLEFT", 0, y - 2)
-            y = y - 28
-        end
-        auto.Refresh()
         f:SetHeight(-y)
     end
     page:Add(f.Refresh)
@@ -463,6 +458,13 @@ local function pictures(page, parent, key, choices, get, set, tip)
     return f
 end
 
+local SIZE_RANGE = {
+    buffs = { 14, 40 }, tiles = { 20, 56 }, seal = { 10, 32 }, mana = { 8, 32 }, swing = { 3, 14 },
+    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, threat = { 10, 28 }, prep = { 16, 40 }, group = { 16, 40 },
+    cleanse = { 16, 56 },
+}
+local MAX_PER_LINE = 20
+
 -- A row of icons is under the bars; the panel and the reminders are on either
 -- side of them.
 local BARS = { { 17, 8, 34, 7 }, { 17, 17, 34, 7 } }
@@ -481,6 +483,40 @@ local function placeBlock(page, parent, rowName)
         function(mode) ns.RowLayout(rowName).mode = mode end, PLACE_TIPS[rowName] or "PLACE_HELP")
 end
 
+-- The size of a part and, for the rows, how many icons on a line. The panel, the
+-- reminders and the cleansing icons only have lines of their own once apart.
+local PER_LINE = 210
+local function sizeLine(page, parent, key)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(SIDE, 24)
+    local range = SIZE_RANGE[key]
+    local size = C.Slider(page, f, SIDE, 60, "SIZE", range[1], range[2], 1, getter(sizes, key), setter(sizes, key), "%d")
+    size:SetPoint("LEFT", f, "LEFT", 0, 0)
+    if not PLACE_SHAPES[key] then return f end
+    local per = C.Stepper(page, f, PER_LINE,
+        function() return ns.RowLayout(key).mode == "column" and L.PER_COLUMN or L.PER_LINE end,
+        function() return tonumber(ns.RowLayout(key).perLine) or 0 end,
+        function(v) ns.RowLayout(key).perLine = v apply() end, 0, MAX_PER_LINE,
+        function(v) return v > 0 and tostring(v) or L.AUTO end)
+    per:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    page:Add(function()
+        local lines = PLACE_SHAPES[key] == UNDER or ns.RowLayout(key).mode ~= "stack"
+        per:SetShown(lines)
+        size:SetWidth(lines and SIDE - PER_LINE - 28 or SIDE)
+    end)
+    return f
+end
+-- On which side icons are added, once apart.
+local function growLine(page, parent, key)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(SIDE, 28)
+    C.Label(f, 12, COLORS.text, "GROW"):SetPoint("LEFT", f, "LEFT", 0, 0)
+    C.Segments(page, f, 300, { { "auto", "AUTO" }, { "right", "GROW_right" }, { "left", "GROW_left" } },
+        function() return ns.RowLayout(key).grow or "auto" end,
+        function(side) ns.SetGrowth(key, side) apply() end):SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    return f
+end
+
 -- The trinket among the other reminders, or away from them.
 local TRINKET_PLACES = {
     { "first", "TRINKET_first", pieces = { { 26, 8, 34, 7 }, { 26, 17, 34, 7 }, { 13, 14, 8, 8 }, { 13, 25, 8, 8 }, { 13, 3, 8, 8, true } } },
@@ -491,12 +527,6 @@ local TRINKET_PLACES = {
 ---------------------------------------------------------------------------
 -- Page "My HUD": the settings of each part, built when first opened
 ---------------------------------------------------------------------------
-local SIZE_RANGE = {
-    buffs = { 14, 40 }, tiles = { 20, 56 }, seal = { 10, 32 }, mana = { 8, 32 }, swing = { 3, 14 },
-    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, threat = { 10, 28 }, prep = { 16, 40 }, group = { 16, 40 },
-    cleanse = { 16, 56 },
-}
-local MAX_PER_LINE = 20
 local PREP = { "blessing", "aura", "fury", "oil" }
 
 ---------------------------------------------------------------------------
@@ -787,6 +817,7 @@ local function trackBlock(page, parent)
     return f
 end
 
+local BLOCK = 20                        -- room above each block of a page
 local function buildPart(parent, key)
     local page = C.NewPage()
     local frame = CreateFrame("Frame", nil, parent)
@@ -809,10 +840,26 @@ local function buildPart(parent, key)
     end
     column:Add(head, 0, function() return 24 + C.TextHeight(about, 12, SIDE - 60) + 2 end)
 
-    local range = SIZE_RANGE[key]
-    if range then
-        column:Add(C.Slider(page, frame, SIDE, 96, "SIZE", range[1], range[2], 1, getter(sizes, key), setter(sizes, key), "%d"), 14, nil,
+    -- First what is set first: the size and the place.
+    if SIZE_RANGE[key] then
+        column:Add(sizeLine(page, frame, key), BLOCK, nil,
             key == "cleanse" and function() return ns.RowLayout(key).mode ~= "stack" end or nil)       -- else the size of the panel
+    end
+    if PLACE_SHAPES[key] then
+        column:Add(placeBlock(page, frame, key), BLOCK)
+        column:Add(growLine(page, frame, key), 10, nil, function() return ns.RowLayout(key).mode ~= "stack" end)
+    end
+    if key == "cleanse" then
+        local stack = note(frame, SIDE, "CLEANSE_PLACE")
+        column:Add(stack, 10, stack.Fit, function() return ns.RowLayout(key).mode == "stack" end)
+    elseif key == "prep" then
+        column:Add(C.Button(frame, 260, 28, "REMINDERS_GATHER", "plain", function()
+            for _, kind in ipairs(PREP) do ns.SetPlace("reminder:" .. kind, nil) end
+            apply()
+        end), 10, nil, function()
+            for _, kind in ipairs(PREP) do if ns.ReminderPlace(kind) then return true end end
+            return false
+        end)
     end
 
     if key == "mana" then
@@ -821,7 +868,7 @@ local function buildPart(parent, key)
             return C.StepperCard(block, { key = "CARD_reserve", tip = "RESERVE_HELP",
                 art = manaArt({ marks = { { at = function() return math.min(0.9, reserve() * 0.09) end, color = GOLD } } }) },
                 reserve, function(v) ns.db.reserve = v apply() end, 0, 10, function(v) return v > 0 and tostring(v) or L.NONE end)
-        end), 16)
+        end), BLOCK)
     end
 
     if key == "prep" then
@@ -841,10 +888,10 @@ local function buildPart(parent, key)
                 card("aura", "devotionAura", getter(prep, "aura"), setter(prep, "aura")),
                 card("fury", "righteousFury", function() return ns.db.track.fury == "red" end,
                     function(v) ns.db.track.fury = v and "red" or "grey" apply() end, function() return knows("righteousFury") end) }
-        end), 16, nil, alone)
+        end), BLOCK, nil, alone)
         local panel = note(frame, SIDE, "PREP_PANEL")
         column:Add(panel, 12, panel.Fit, function() return ns.db.modules.group end)
-        column:Add(heading(frame, "OILS"), 16)
+        column:Add(heading(frame, "OILS"), BLOCK)
         local when = { { "always", "WHEN_always" }, { "instance", "WHEN_instance" }, { "never", "WHEN_never" } }
         column:Add(C.Segments(page, frame, SIDE, when, getter(db, "oils"), setter(db, "oils")), 8)
         local help = note(frame, SIDE, "OILS_HELP")
@@ -853,7 +900,7 @@ local function buildPart(parent, key)
 
     if key == "group" then
         local follow = trackBlock(page, frame)
-        column:Add(follow, 16, nil, follow.Any)
+        column:Add(follow, BLOCK, nil, follow.Any)
         -- The part of a fight has its own page, and is not drawn at rest.
         column:Add(partCards(page, frame, key, nil, function(block)
             return C.LinkCard(block, { key = "PART_cleanse", tip = "DESC_cleanse", offered = function() return ns.modules.cleanse.Spell() ~= nil end,
@@ -861,14 +908,14 @@ local function buildPart(parent, key)
                 shown.state = "combat"
                 selectPart("cleanse")
             end)
-        end), 16)
+        end), BLOCK)
     end
 
-    if key == "seal" or key == "castbar" then column:Add(partCards(page, frame, key), 16) end
+    if key == "seal" or key == "castbar" then column:Add(partCards(page, frame, key), BLOCK) end
 
     if key == "seal" then
         local function echoes() return (ns.talents.unsealedWrath or 0) > 0 end
-        column:Add(heading(frame, "SWAP"), 16, nil, echoes)
+        column:Add(heading(frame, "SWAP"), BLOCK, nil, echoes)
         column:Add(C.Segments(page, frame, SIDE, { { "auto", "AUTO" }, { "command", "SWAP_command" }, { "righteousness", "SWAP_righteousness" },
             { "never", "WHEN_never" } }, getter(db, "swap"), setter(db, "swap")), 8, nil, echoes)
         local help = note(frame, SIDE, "SWAP_HELP")
@@ -879,17 +926,10 @@ local function buildPart(parent, key)
         local help = note(frame, SIDE, "THREAT_HELP")
         column:Add(help, 14, help.Fit)
         local cards = partCards(page, frame, key)
-        column:Add(cards, 16, nil, cards.Any)
+        column:Add(cards, BLOCK, nil, cards.Any)
     end
 
     if key == "trinket" then
-        column:Add(heading(frame, "WHEN"), 16)
-        column:Add(C.Segments(page, frame, SIDE, { { "always", "WHEN_always" }, { "instance", "WHEN_instance" } },
-            getter(db, "trinkets"), setter(db, "trinkets")), 8)
-        column:Add(C.Button(frame, 260, 28, "TRINKETS_FORGET", "plain", function()
-            ns.trinkets.ForgetSkipped()
-            apply()
-        end), 10, nil, ns.trinkets.AnySkipped)
         column:Add(pictures(page, frame, "PLACE", TRINKET_PLACES,
             function()
                 if ns.ReminderPlace("trinket") then return "free" end
@@ -903,8 +943,8 @@ local function buildPart(parent, key)
                     local front = order[1] == "trinket" and order[2] or order[1]
                     ns.PutReminder("trinket", where == "first" and front or nil)
                 end
-            end, "TRINKET_MOVE"), 18)
-        column:Add(C.Slider(page, frame, SIDE, 96, "SIZE", 16, 56, 1,
+            end, "TRINKET_MOVE"), BLOCK)
+        column:Add(C.Slider(page, frame, SIDE, 60, "SIZE", 16, 56, 1,
             function()
                 local place = ns.ReminderPlace("trinket")
                 return place and place.size or ns.db.sizes.prep
@@ -913,42 +953,19 @@ local function buildPart(parent, key)
                 local place = ns.ReminderPlace("trinket")
                 if place then place.size = v apply() end
             end, "%d"), 14, nil, function() return ns.ReminderPlace("trinket") ~= nil end)
+        column:Add(heading(frame, "WHEN"), BLOCK)
+        column:Add(C.Segments(page, frame, SIDE, { { "always", "WHEN_always" }, { "instance", "WHEN_instance" } },
+            getter(db, "trinkets"), setter(db, "trinkets")), 8)
+        column:Add(C.Button(frame, 260, 28, "TRINKETS_FORGET", "plain", function()
+            ns.trinkets.ForgetSkipped()
+            apply()
+        end), 10, nil, ns.trinkets.AnySkipped)
     end
 
-    if ICON_PARTS[key] then column:Add(iconBlock(page, frame, key), 16) end
+    if ICON_PARTS[key] then column:Add(iconBlock(page, frame, key), BLOCK) end
     if key == "main" or key == "util" or key == "tiles" then
         local cards = partCards(page, frame, key)
-        column:Add(cards, 16, nil, cards.Any)
-    end
-
-    -- Set once, and then left alone: at the end.
-    if key == "main" or key == "util" or key == "items" or key == "prep" or key == "group" or key == "cleanse" then
-        column:Add(placeBlock(page, frame, key), 16)
-        if key == "cleanse" then
-            local stack = note(frame, SIDE, "CLEANSE_PLACE")
-            column:Add(stack, 8, stack.Fit, function() return ns.RowLayout(key).mode == "stack" end)
-        end
-        column:Add(C.Stepper(page, frame, SIDE,
-            function() return ns.RowLayout(key).mode == "column" and L.PER_COLUMN or L.PER_LINE end,
-            function() return tonumber(ns.RowLayout(key).perLine) or 0 end,
-            function(v) ns.RowLayout(key).perLine = v apply() end, 0, MAX_PER_LINE,
-            function(v) return v > 0 and tostring(v) or L.AUTO end), 10, nil,
-            function() return (key ~= "prep" and key ~= "group" and key ~= "cleanse") or ns.RowLayout(key).mode ~= "stack" end)
-        local function apart() return ns.RowLayout(key).mode ~= "stack" end
-        column:Add(heading(frame, "GROW"), 14, nil, apart)
-        column:Add(C.Segments(page, frame, SIDE, { { "auto", "AUTO" }, { "right", "GROW_right" }, { "left", "GROW_left" } },
-            function() return ns.RowLayout(key).grow or "auto" end,
-            function(side) ns.SetGrowth(key, side) apply() end), 8, nil, apart)
-    end
-
-    if key == "prep" then
-        column:Add(C.Button(frame, 260, 28, "REMINDERS_GATHER", "plain", function()
-            for _, kind in ipairs(PREP) do ns.SetPlace("reminder:" .. kind, nil) end
-            apply()
-        end), 10, nil, function()
-            for _, kind in ipairs(PREP) do if ns.ReminderPlace(kind) then return true end end
-            return false
-        end)
+        column:Add(cards, BLOCK, nil, cards.Any)
     end
 
     if key == "free" then
@@ -1515,7 +1532,7 @@ end
 local function createWindow()
     window = CreateFrame("Frame", "DurandalOptions", UIParent)
     window:SetSize(WIDTH, HEIGHT)
-    window:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+    window:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
     window:SetFrameStrata("DIALOG")
     window:SetMovable(true)
     window:EnableMouse(true)

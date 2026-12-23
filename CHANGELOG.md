@@ -4,7 +4,8 @@
 
 - Righteous Fury is no longer red when it is missing, for anyone, tanks included: it is grey. To be warned in red again: `/durandal`, click the blessings panel, then its card under "What to follow". If you had chosen "Always" or "Never", nothing changes for you.
 - The same choice for your aura, Oath of Light and your blessings, one card each: "Alert" (red when it is missing), "Quiet" (grey) or "Hidden" (no line at all; blessings always have theirs). They stay on "Alert" unless you change them.
-- The settings window shows what each setting does: a card with the icon lit as in a fight, or the mana bar with the mark it adds, instead of a sentence beside a switch. "Where to put it" is now at the end of the page, with drawings of the real places: the blessings panel is right of the mana bar, the reminders left of it.
+- The settings window shows what each setting does: a card with the icon lit as in a fight, or the mana bar with the mark it adds, instead of a sentence beside a switch. "Where to put it" has drawings of the real places: the blessings panel is right of the mana bar, the reminders left of it. The window is a little larger, and no page of "My HUD" needs scrolling any more.
+- The size slider of a page opened for the first time could be drawn without its knob.
 - New option, off by default: the time left on Forbearance, on the spells it blocks (Divine Shield, Divine Protection, Templar's Bulwark, Blessing of Protection), with a red edge. `/durandal`, click the utility row, "Warn me".
 
 ## 1.6.1

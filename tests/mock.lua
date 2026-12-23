@@ -573,7 +573,13 @@ function UnitAffectingCombat() return M.combat end
 M.party = {}
 local function ally(unit) return M.party[tonumber(tostring(unit):match("^party(%d)$") or "")] end
 function UnitClass(unit) local a = ally(unit) if a then return a.class, a.class, 1 end return "Paladin", M.player.class, 2 end
-function UnitName(unit) local a = ally(unit) if a then return M.plainNames and a.name or S(a.name) end return "Someone" end
+-- A character has a name and a surname, given apart.
+function UnitName(unit)
+    local a = ally(unit)
+    if a then return M.plainNames and a.name or S(a.name), a.surname end
+    if unit == "target" and M.target and not M.target.me then return S(M.target.name or "Venture Co. Surveyor") end
+    return "Someone", M.player.surname
+end
 function UnitIsConnected(unit) local a = ally(unit) return not (a and a.offline) end
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 } }
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 } }

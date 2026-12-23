@@ -119,14 +119,39 @@ local function goesToPlayer()
     return Bool(Call(UnitIsUnit, "target", "player"))
 end
 
+-- Is it this unit that a sent spell names? Characters have a surname on
+-- Forever: "First Last" in the event, two values from UnitName.
+local function named(name, unit)
+    local first, last = Call(UnitName, unit)
+    first, last = ns.Plain(first), ns.Plain(last)
+    if type(first) ~= "string" or first == "" then return false end
+    if name == first then return true end
+    local rest = name:sub(1, #first) == first and name:sub(#first + 1):match("^[ %-](.+)$")
+    return rest ~= nil and rest ~= false and (type(last) ~= "string" or last == "" or rest == last)
+end
+local function namesAlly(name)
+    if state.hasTarget and Bool(Call(UnitCanAssist, "player", "target")) and Bool(Call(UnitIsUnit, "target", "player")) == false
+        and named(name, "target") then return true end
+    for i = 1, 4 do if named(name, "party" .. i) then return true end end
+    for i = 1, Bool(Call(IsInRaid)) and 40 or 0 do
+        if named(name, "raid" .. i) and Bool(Call(UnitIsUnit, "raid" .. i, "player")) == false then return true end
+    end
+    return false
+end
+
+-- Who the last spell for an ally went to, for /durandal diag: never a name.
+local last = "none yet"
 local function leaveForbearance(key, id)
     local on = ns.FORBEARANCE.spells[key]
     if not on then return end
     if on == "ally" then
-        -- The game names who receives the spell; hidden, the target tells.
-        local name, own = sent.id == id and sent.name, ns.Plain(Call(UnitName, "player"))
+        -- The game names who receives the spell: the paladin unless it is
+        -- someone else of the group (with an enemy as target, that may be the
+        -- name given). Hidden, the target tells.
+        local name = sent.id == id and sent.name
         local mine
-        if name and own then mine = name == own else mine = goesToPlayer() end
+        if name then mine = named(name, "player") or not namesAlly(name) else mine = goesToPlayer() end
+        last = (mine and "on me" or "on an ally") .. (name and "" or ", no name given")
         if not mine then return end
     end
     startTimer("forbearance", ns.FORBEARANCE.time(ns.talents))
@@ -146,6 +171,10 @@ local function readForbearance()
         clearTimer("forbearance")            -- the effect comes a moment after the cast
     end
 end
+
+ns.Listen("DIAG", function()
+    ns.Print("Forbearance: " .. (ns.db.forbearance and "shown" or "off") .. "  " .. math.floor(ns.TimerLeft("forbearance")) .. " s left  last Blessing of Protection: " .. last)
+end)
 
 -- Forbearance on this spell: seconds left, start, duration (0 when it can be cast).
 function ns.ForbearanceLeft(key)
