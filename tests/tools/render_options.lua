@@ -6,7 +6,7 @@ TESTDIR = arg[1]
 local ADDONDIR, scene = arg[2], arg[3] or "hud"
 dofile(TESTDIR .. "/mock.lua")
 local M = MOCK
-UIParent.__w, UIParent.__h = 1366, 768
+UIParent.__w, UIParent.__h = 1366, tonumber(os.getenv("DURANDAL_TALL")) or 768
 M.locale = os.getenv("DURANDAL_LOCALE") or "frFR"
 
 -- Records what the mock leaves out ------------------------------------------
@@ -109,6 +109,15 @@ else
         ns.RequestRebuild()
         clickPart("util") clickValue("rest")
         clickIcon("blessingOfFreedom")
+    elseif scene:find("^page%-") then
+        local key, state = scene:match("^page%-(%a+)%-?(%a*)$")
+        know({ 1328548 }) M.fire("SPELLS_CHANGED")
+        if key == "free" then ns.SetPlace("hammerOfJustice", { row = "free", x = 150, y = -40 }) end
+        if os.getenv("DURANDAL_PANEL") == "off" then ns.db.modules.group = false end
+        ns.RequestRebuild() M.advance(1)
+        clickPart(key == "cleanse" and "group" or key)
+        clickValue(state ~= "" and state or "combat")
+        if key == "cleanse" then M.click(find(function(f) return rawget(f, "spec") and f.spec.key == "PART_cleanse" end)) M.advance(0.1) end
     elseif scene == "order" then
         clickPart("main") clickValue(true) clickIcon("divineFavor")
     elseif scene == "items" then clickPart("items")
@@ -168,7 +177,7 @@ else
     elseif scene == "cleanse" or scene == "cleanse-beside" then
         ns.db.groupCombat = scene == "cleanse-beside" ns.RequestRebuild() M.advance(1)
         clickPart("group") clickValue("rest")
-        M.click(find(function(f) return rawget(f, "text") and type(f.text) == "table" and f.text.__text == ns.L.CLEANSE_OPEN end)) M.advance(0.1)
+        M.click(find(function(f) return rawget(f, "spec") and f.spec.key == "PART_cleanse" end)) M.advance(0.1)
     elseif scene == "mana" then clickPart("mana")
     elseif scene == "report" then SlashCmdList["DURANDAL"]("report")
     elseif scene == "look" then clickValue("look")

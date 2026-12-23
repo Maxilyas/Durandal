@@ -21,7 +21,7 @@ HUD Paladin pour **World of Warcraft: Forever** (client 1.60.x, interface 16001,
 | `python3 tests/tools/render_options.py DOSSIER scène...` | dessine la fenêtre ou le HUD sans le jeu, pour juger d'un visuel avant de l'envoyer |
 | `python3 publication/source/build.py` | refait le logo et les images de la page CurseForge |
 
-Scènes du HUD : `list`, `panel-missing`, `panel-row`, `fight`, `fight-all`, `fight-all-row`. `DURANDAL_ICONS` nomme un dossier d'icônes `<id>.png` (images de `wow.zamimg.com/images/wow/icons/large/<nom>.jpg`) ; à ne pas mettre dans le dépôt.
+Scène `page-main`, `page-mana`, `page-group-rest`... : la page d'une partie. Scènes du HUD : `list`, `panel-missing`, `panel-row`, `fight`, `fight-all`, `fight-all-row`. `DURANDAL_ICONS` nomme un dossier d'icônes `<id>.png` (images de `wow.zamimg.com/images/wow/icons/large/<nom>.jpg`) ; à ne pas mettre dans le dépôt.
 
 **Zip d'essai** : `git archive HEAD` dans un dossier `Durandal/`, enlever ce que liste `ignore:` dans `.pkgmeta`, remplacer `@project-version@` dans le `.toc`. Un nouveau fichier `.lua` demande de relancer complètement le jeu ; sinon `/reload` suffit.
 
@@ -51,7 +51,9 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 - **Avant un combat** : `Reminders.lua`, `Trinkets.lua`.
 - **Réglages** : `Options.lua`, `Preview.lua` (le HUD dessiné dans la fenêtre), `Edit.lua` (à la souris), `Share.lua` (réglages en texte), `Report.lua` (`/durandal report`).
 
-Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Dans la fenêtre, chacune est une carte (`trackCard`, `Options.lua`) qui montre l'icône telle que le panneau la dessine quand l'effet manque (`UI.PaintMissing`). Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
+Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
+
+Dans « My HUD », un réglage est une **carte** : un dessin de ce qu'il change à l'écran, un nom court, et la phrase complète au survol. Les cartes sont dans `Controls.lua` (`C.Cards`, `C.SwitchCard`, `C.DotsCard`...), leurs dessins et leur liste dans `Options.lua` (`PART_CARDS`). L'ordre d'une page : taille, ce qu'elle montre, alertes, et « Où la mettre » à la fin.
 
 Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir se changer dans la fenêtre : `tests/options.lua` le vérifie. S'il prend une valeur parmi plusieurs, l'ajouter à `CHOICES` dans `Share.lua`.
 
