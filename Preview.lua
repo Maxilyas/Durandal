@@ -881,6 +881,62 @@ function PreviewMixin:Draw(view)
         end
     end
 
+    -- Cleansing, in a fight: with the panel (drawn beside its lines here, so
+    -- that both can be clicked), or on its own. at: the place of each ally's
+    -- icon in the part, from its corner.
+    local fighting = view.state == "combat" and not view.calm or view.selected == "cleanse"
+    local cleansing = wanted("cleanse") and ns.modules.cleanse.Spell() and ns.RowLayout("cleanse") or nil
+    local with = cleansing and cleansing.mode == "stack" and (fighting or db.groupCombat and modules.group)
+    local beside = with and wanted("group")
+    local function drawCleansing(size, at)
+        local part, w, h = self:Part("cleanse"), 0, 0
+        for i, spot in ipairs(at) do
+            local b = nextIcon(self, part)
+            -- One of them has something to remove.
+            local hit = i == 2 and fighting
+            paintIcon(b, { itemID = "cleanse:" .. i, texture = Preview.SpellTexture(ns.modules.cleanse.Spell()) }, size,
+                { gray = not hit, dim = hit and 1 or 0.45 })
+            if hit then b.border:SetColor(0.25, 0.9, 0.35, 1) end
+            b:EnableMouse(false)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", part, "TOPLEFT", spot[1], -spot[2])
+            w, h = math.max(w, spot[1] + size), math.max(h, spot[2] + size)
+        end
+        return part, w, h
+    end
+    -- Three allies, along the lines of a row or a column.
+    local function spots(layout, size)
+        local at, perLine = {}, layout.mode ~= "stack" and perLineOf(layout) or 0
+        if perLine == 0 then perLine = 3 end
+        local lines = math.ceil(3 / perLine)
+        local columns = layout.mode == "row" and math.min(3, perLine) or lines
+        for i = 0, 2 do
+            local along, across = i % perLine, math.floor(i / perLine)
+            local column, line = across, along
+            if layout.mode == "row" then column, line = along, across end
+            if layout.mode ~= "stack" and layout.grow == "left" then column = columns - 1 - column end
+            at[#at + 1] = { column * (size + 3), line * (size + 3) }
+        end
+        return at
+    end
+    if cleansing and cleansing.mode ~= "stack" then
+        local size = sizes.cleanse
+        local part, w, h = drawCleansing(size, spots(cleansing, size))
+        local x, y = cleansing.x, cleansing.y
+        if type(x) == "number" and type(y) == "number" then x = x - (cleansing.grow == "left" and w or 0)
+        else x, y = width / 2 + 8 + sizes.group + 16, -(manaY or 0) - sizes.mana / 2 + sizes.group / 2 end
+        apart[#apart + 1] = { x = x, y = y, w = w, h = h, place = function(px, py) self:Put(part, px, py, w, h) finish(part) end }
+    elseif with and not beside then
+        local size, layout = sizes.group, ns.RowLayout("group")
+        local part, w, h = drawCleansing(size, spots(layout, size))
+        local function put(px, py) self:Put(part, px, py, w, h) finish(part) end
+        if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
+            apart[#apart + 1] = { x = layout.x - (layout.grow == "left" and w or 0), y = layout.y, w = w, h = h, place = put }
+        else
+            put(width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2)
+        end
+    end
+
     -- Right of the mana bar, or where it was moved: the blessings panel, with
     -- two allies.
     if wanted("group") then
@@ -889,7 +945,7 @@ function PreviewMixin:Draw(view)
         local row = layout.mode == "row"
         -- The names only while it is being set: they would make the whole smaller.
         local names = db.groupNames and not row and view.selected == "group"
-        local examples, icons = ns.modules.group.Examples(), {}
+        local examples, icons, people = ns.modules.group.Examples(), {}, {}
         part.names = part.names or {}
         for _, text in ipairs(part.names) do text:Hide() end
         for _, key in ipairs({ "aura", "fury", "oath", "player", "party1", "party2" }) do
@@ -900,6 +956,7 @@ function PreviewMixin:Draw(view)
                     { gray = not resting, dim = resting and 1 or 0.45 })
                 b:EnableMouse(false)
                 icons[#icons + 1] = b
+                people[#icons] = key == "player" or key == "party1" or key == "party2"
                 if names then
                     local text = part.names[#icons]
                     if not text then
@@ -925,23 +982,44 @@ function PreviewMixin:Draw(view)
             local most, others = math.min(perLine, #icons), math.ceil(#icons / perLine)
             local columns, lines = row and most or others, row and others or most
             local toLeft = layout.mode ~= "stack" and layout.grow == "left"
+            local stepX, stepY = size + 3 + reach + (beside and not row and size + 3 or 0), size + 3 + (beside and row and size + 3 or 0)
+            local at = {}
             for i, b in ipairs(icons) do
                 local along, across = (i - 1) % perLine, math.floor((i - 1) / perLine)
                 local column, line = across, along
                 if row then column, line = along, across end
                 if toLeft then column = columns - 1 - column end
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", part, "TOPLEFT", column * (size + 3 + reach), -line * (size + 3))
+                b:SetPoint("TOPLEFT", part, "TOPLEFT", column * stepX, -line * stepY)
+                if people[i] then at[#at + 1] = { column * stepX + (row and 0 or size + 3 + reach), line * stepY + (row and size + 3 or 0) } end
             end
-            local w, h = columns * (size + 3 + reach) - 3, lines * (size + 3) - 3
+            local w, h = columns * stepX - 3, lines * stepY - 3
+            -- The icons to cleanse with are a part of their own, over the room left for them.
+            local extra = beside and #at > 0 and drawCleansing(size, at) or nil
+            local function putExtra(px, py)
+                if not extra then return end
+                local left, top = at[1][1], at[1][2]
+                for _, spot in ipairs(at) do left, top = math.min(left, spot[1]), math.min(top, spot[2]) end
+                local right, bottom = left, top
+                for i, spot in ipairs(at) do
+                    extra.icons[i]:ClearAllPoints()
+                    extra.icons[i]:SetPoint("TOPLEFT", extra, "TOPLEFT", spot[1] - left, -(spot[2] - top))
+                    right, bottom = math.max(right, spot[1] + size), math.max(bottom, spot[2] + size)
+                end
+                self:Put(extra, px + left, py - top, right - left, bottom - top)
+                extra:SetFrameLevel(self:Part("group"):GetFrameLevel() + 6)
+                finish(extra)
+            end
             if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
                 apart[#apart + 1] = { x = layout.x - (toLeft and w or 0), y = layout.y, w = w, h = h, place = function(px, py)
                     self:Put(part, px, py, w, h)
                     finish(part)
+                    putExtra(px, py)
                 end }
             else
                 self:Put(part, width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2, w, h)
                 finish(part)
+                putExtra(width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2)
             end
         end
     end

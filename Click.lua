@@ -359,3 +359,58 @@ function Click.CoverAll()
         if open and list.mark:IsShown() then Click.Open(list.mark) else Click.Close() end
     end
 end
+
+---------------------------------------------------------------------------
+-- During a fight: a button over a cell, set up before it and shown by the
+-- game while it lasts. wide, high: what is clicked too, right of the cell and
+-- under it. Without a spell: no button.
+---------------------------------------------------------------------------
+local arena, drive, driven
+function Click.InFight(cell, spell, unit, wide, high)
+    if not arena then
+        arena, drive = newHolder("[combat] show; hide")
+        Click.arena = arena
+    end
+    if not ns.CanLayout(arena) then return end
+    local button = cell.button
+    if not spell then
+        if button then button:Hide() end
+        return
+    end
+    if button == nil then
+        button = secureButton(arena) or false
+        cell.button = button
+        if button then
+            cell.edge = UI.Border(cell, 1, 1, 1, 1, "OVERLAY", -2)
+            cell.edge:SetShown(false)
+            button:HookScript("OnEnter", function(self)
+                cell.edge:SetShown(true)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(ns.SpellName(self.spell) or "?")
+                GameTooltip:AddLine(string.format(L.FIGHT_TIP, ns.Plain(Call(UnitName, self.unit)) or self.unit), 0.6, 1, 0.75)
+                GameTooltip:Show()
+            end)
+            button:HookScript("OnLeave", function()
+                cell.edge:SetShown(false)
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+        end
+    end
+    if not button then return end
+    if not driven then driven = drive() end
+    local at, k = boxOf(cell, arena)
+    if not at then button:Hide() return end
+    local signature = string.format("%d@%s %.1f %.1f %.1f %.1f %d %d", spell, unit, at[1], at[2], at[3], at[4], wide, high)
+    if button.signature ~= signature then
+        button.signature, button.spell, button.unit = signature, spell, unit
+        button:SetFrameLevel((Num(ns.Method(cell, "GetFrameLevel")) or 1) + 40)
+        button:SetSize(at[3] - at[1] + wide * k, at[4] - at[2] + high * k)
+        button:ClearAllPoints()
+        button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", at[1], at[2] - high * k)
+        button:SetAttribute("type", "spell")                  -- either button of the mouse
+        button:SetAttribute("spell", spell)
+        button:SetAttribute("unit", unit)
+    end
+    button:Show()
+end

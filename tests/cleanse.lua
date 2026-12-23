@@ -15,8 +15,8 @@ local function click(unit, which) USED = nil if cells[unit].button then M.secure
 
 M.party = { { name = "Tank", class = "WARRIOR", auras = {} }, { name = "Mage", class = "MAGE", auras = {} } }
 M.fire("GROUP_ROSTER_UPDATE") M.advance(1.2)
-check("the game draws the effect of each one", cells.party1.removable and cells.party4.removable and cells.party1.removable.box.unit == "party1" and not cells.party1.mine)
-check("nothing at rest: the blessings are there", M.visibleAlpha(cleanse.frame) == 0 and not cleanse.holder:IsShown() and group.marks.party1:IsShown())
+check("the game draws the effect of each one", cells.party1.slot and cells.party4.slot and cells.party1.slot.box.unit == "party1")
+check("nothing at rest: the blessings are there", M.visibleAlpha(cleanse.frame) == 0 and not ns.Click.arena:IsShown() and group.marks.party1:IsShown())
 check("no click either", click("party1") == nil)
 M.setCombat(true) M.advance(1)
 check("in a fight: the cells take their place", M.visibleAlpha(cleanse.frame) == 1 and not group.marks.party1:IsShown())
@@ -33,8 +33,8 @@ M.party[3] = { name = "Late", class = "MAGE", auras = {} }
 M.fire("GROUP_ROSTER_UPDATE") M.advance(0.5)
 check("someone joins in the fight: seen, nothing refused", cells.party3.art.__alpha > 0 and #M.blocked == 0, table.concat(M.blocked, " "))
 M.setCombat(false) M.advance(1.2)
-check("a click for them afterwards", cells.party3.button ~= nil and cells.party3.button.__attributes.unit1 == "party3")
-check("gone after the fight", M.visibleAlpha(cleanse.frame) == 0 and not cleanse.holder:IsShown())
+check("a click for them afterwards", cells.party3.button ~= nil and cells.party3.button.__attributes.unit == "party3")
+check("gone after the fight", M.visibleAlpha(cleanse.frame) == 0 and not ns.Click.arena:IsShown())
 
 -- Purify until Cleanse is learnt
 M.player.known[4987] = nil BOOT.know({ 1152 }) M.fire("SPELLS_CHANGED") M.advance(1.2)
@@ -66,63 +66,45 @@ same("to the left")
 p, q = cells.player:GetCenter(), cells.party1:GetCenter()
 check("towards the left", q < p)
 
-ns.db.cleanse = false ns.RequestRebuild() M.advance(1)
+ns.db.modules.cleanse = false ns.RequestRebuild() M.advance(1)
 M.setCombat(true)
 check("switched off", M.visibleAlpha(cleanse.frame) == 0 and not cells.party1.button:IsShown())
 M.setCombat(false)
-ns.db.cleanse = true
+ns.db.modules.cleanse = true
 M.player.known[1152] = nil M.fire("SPELLS_CHANGED") M.advance(1)
 M.setCombat(true)
 check("no spell for it yet: nothing", M.visibleAlpha(cleanse.frame) == 0)
 M.setCombat(false)
 
--- Every line of the panel stays, when asked for
-check("not unless asked for", ns.defaults.groupCombat == false and cells.aura == nil)
-BOOT.know({ 4987, 1328548 }) M.fire("SPELLS_CHANGED") M.advance(1)
+-- On its own: a column, moved with the mouse
+BOOT.know({ 4987 }) M.fire("SPELLS_CHANGED") M.advance(1)
 ns.db.rowLayout.group = { mode = "stack" }
-ns.db.groupCombat = true
-M.player.auras[10293], M.player.auras[25290] = {}, { M.time + 3000, 3600 }
-M.party[1].auras[1328548] = { M.time + 3000, 3600 }
+ns.db.rowLayout.cleanse.mode = "column"
+ns.db.sizes.cleanse = 30
 ns.RequestRebuild() M.advance(1.2)
-local before = {}
-for _, line in ipairs(group.LINES) do if group.marks[line]:IsShown() then before[line] = { group.marks[line]:GetCenter() } end end
-check("the panel at rest: unchanged", before.aura and before.fury and before.oath and before.party3 and M.visibleAlpha(cleanse.frame) == 0)
 M.setCombat(true) M.advance(1)
-local moved
-for line, at in pairs(before) do
-    local cx, cy = cells[line]:GetCenter()
-    if not (near(cx, at[1]) and near(cy, at[2])) or cells[line].art.__alpha ~= 1 then moved = line end
-end
-check("each line at the same place in the fight", M.visibleAlpha(cleanse.frame) == 1 and moved == nil, moved)
-check("the game draws the player's effects, on the right person", cells.aura.mine.box.unit == "player" and cells.party2.mine.box.unit == "party2" and cells.oath.mine.box.unit == "party1")
-check("red underneath, seen once the effect is gone", cells.aura.art.wash:IsShown() and cells.party2.art.wash:IsShown())
-check("Righteous Fury not used: grey underneath", cells.fury.art.__alpha == 1 and not cells.fury.art.wash:IsShown())
-check("what can be removed comes over the blessing", cells.party1.removable.box.__level > cells.party1.mine.box.__level + 5)
-check("named as in the panel", cells.party1.name.__text == "Tank" and cells.oath.name.__text:match("Oath|r Tank$") ~= nil and cells.aura.name.__text ~= "")
-check("left click cleanses", click("party2") == "spell 4987 on party2", USED)
-check("right click gives the blessing", click("party2", "RightButton") == "spell 25290 on party2", USED)
-check("nothing to cleanse on the lines of the player's own effects", click("fury") == "spell 25780 on player", USED)
-check("an aura that is up is not cast again by mistake", click("aura") == nil, USED)
+local cx, cy = cells.player:GetCenter()
+local _, _, pw = M.rect(cells.player)
+check("a column of its own, with its size", M.visibleAlpha(cleanse.frame) == 1 and pw == 30 and cx > ({ M.rect(group.frame) })[1] + 90)
+M.setCombat(false) M.advance(1)
+check("not at rest", M.visibleAlpha(cleanse.frame) == 0)
+ns.db.locked = false ns.Fire("LOCK", false) M.advance(1)
+local handle = ns.Edit.RowHandles.cleanse
+check("while moving the HUD: shown as with a full group, with a handle", handle and handle:IsShown() and M.visibleAlpha(cleanse.frame) == 1 and cells.party4.art.__alpha > 0.5)
+M.click(handle, "OnDragStart")
+M.cursor.x, M.cursor.y = 300, 300
+M.click(handle, "OnDragStop") M.advance(0.3)
+ns.db.locked = true ns.Fire("LOCK", true) M.advance(1.2)
+local fx, fy, fw, fh = M.rect(cleanse.frame)
+check("stays where it was dropped", near(fx + fw / 2, 300) and near(fy + fh / 2, 300), fx .. " " .. fy)
+same("on its own")
+M.setCombat(true)
+check("and hidden places are not clicked", click("party1") == "spell 4987 on party1" and not (cells.party4.button and cells.party4.button:IsShown()), USED)
 check("nothing refused by the game", #M.blocked == 0 and (M.forbiddenHits or 0) == 0, table.concat(M.blocked, " "))
-M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1328548) M.advance(0.1)
-check("Oath of Light given to someone else meanwhile: grey, not a false alarm", not cells.oath.art.wash:IsShown())
-M.party[1].auras[1328548], M.party[2].auras[1328548] = nil, { M.time + 3600, 3600 }
-M.setCombat(false) M.advance(1.2)
-M.setCombat(true)
-check("on the new one the next time", cells.oath.mine.box.unit == "party2" and cells.oath.art.wash:IsShown())
 M.setCombat(false)
-M.party = {} M.fire("GROUP_ROSTER_UPDATE") M.advance(1.2)
-M.setCombat(true)
-check("alone: only the player's lines", cells.player.art.__alpha == 1 and cells.party1.art.__alpha == 0 and not cells.party1.button:IsShown())
-M.setCombat(false)
-ns.db.cleanse = false ns.RequestRebuild() M.advance(1.2)
-M.setCombat(true)
-check("without cleansing: left click gives", click("player") == "spell 25290 on player", USED)
-check("and the game draws nothing to remove", not cells.player.removable.on)
-M.setCombat(false)
-ns.db.groupCombat, ns.db.cleanse = false, true ns.RequestRebuild() M.advance(1.2)
-M.setCombat(true)
-check("back to cleansing only", cells.aura.art.__alpha == 0 and not cells.player.mine.on and cells.player.removable.on and cells.player.art.__alpha < 0.4 and click("player") == "spell 4987 on player", USED)
-M.setCombat(false)
+local text = ns.ExportSettings()
+ns.db.rowLayout.cleanse = { mode = "stack" }
+ns.ImportSettings(text) M.advance(0.5)
+check("kept in the settings to share", ns.RowLayout("cleanse").mode == "column" and ns.db.sizes.cleanse == 30)
 SlashCmdList["DURANDAL"]("diag")
 BOOT.finish("cleanse")

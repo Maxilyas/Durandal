@@ -339,8 +339,8 @@ end
 -- Handles of the detached icon rows: drag = move the row, right-click =
 -- row / column, wheel = icon size, shift + wheel = icons per line.
 ---------------------------------------------------------------------------
-local ROW_KEYS = { "main", "util", "items", "prep", "group" }
-local ROW_SIZES = { main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, prep = { 16, 40 }, group = { 16, 40 } }
+local ROW_KEYS = { "main", "util", "items", "prep", "group", "cleanse" }
+local ROW_SIZES = { main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, prep = { 16, 40 }, group = { 16, 40 }, cleanse = { 16, 56 } }
 local rowHandles = {}
 
 -- Saves where a dragged row was dropped: its top corner on the side that

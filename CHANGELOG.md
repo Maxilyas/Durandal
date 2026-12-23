@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- Cleansing has its own page in `/durandal`: show "In combat" and click it, or use the button of the blessings panel. On or off, in the HUD, or as a row or a column of its own with its size and its place.
+- With the auras and blessings kept on screen in a fight, the icon to cleanse with stands beside each ally, always visible. It used to be hidden behind the blessing until there was something to remove. A click on the blessing gives it, a click on the other icon cleanses.
+- The auras and blessings look the same in a fight and out of it: no cooldown sweep, the same time in the same corner.
+
 ## 0.2.1
 
 Blessings panel:

@@ -134,11 +134,12 @@ else
             M.setCombat(true) M.advance(1)
             -- What the game would draw: a poison on one ally.
             for _, f in ipairs(M.frames) do if f.__kind == "AuraButton" then f.__shown = false end end
-            local button = ns.modules.cleanse.cells.party2.removable.button
+            local button = ns.modules.cleanse.cells.party2.slot.button
             button.__shown = true
             for line, id in pairs(ns.db.groupCombat and { aura = 10293, player = 25290, party1 = 20217, oath = 1328548 } or {}) do
-                local mine = ns.modules.cleanse.cells[line].mine.button
+                local mine = ns.modules.fight.cells[line].slot.button
                 mine.__shown = true
+                if ns.modules.fight.cells[line].time then ns.modules.fight.cells[line].time.__text = line == "oath" and "50m" or line == "player" and "40m" or "52m" end
                 for _, f in ipairs(M.frames) do
                     if f.__parent == mine and f.__kind == "Texture" and f.__layer == "ARTWORK" then f.__texture = "spell:" .. id end
                 end
@@ -163,6 +164,10 @@ else
     elseif scene == "prep" then ns.trinkets.Skip(18820) clickPart("prep") clickValue("rest")
     elseif scene == "seal" then clickPart("seal")
     elseif scene == "group" then know({ 1328548 }) M.fire("SPELLS_CHANGED") M.advance(1) clickPart("group") clickValue("rest")
+    elseif scene == "cleanse" or scene == "cleanse-beside" then
+        ns.db.groupCombat = scene == "cleanse-beside" ns.RequestRebuild() M.advance(1)
+        clickPart("group") clickValue("rest")
+        M.click(find(function(f) return rawget(f, "text") and type(f.text) == "table" and f.text.__text == ns.L.CLEANSE_OPEN end)) M.advance(0.1)
     elseif scene == "mana" then clickPart("mana")
     elseif scene == "report" then SlashCmdList["DURANDAL"]("report")
     elseif scene == "look" then clickValue("look")

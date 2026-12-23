@@ -235,6 +235,7 @@ ns.defaults = {
         castbar = true,         -- target cast + interrupt alert
         threat = true,          -- enemies that attack an ally (for a tank)
         group = true,           -- blessings panel: aura, Righteous Fury, own blessing on each ally
+        cleanse = true,         -- in a fight: which allies can be cleansed, and a click to do it
         prep = true,            -- before a fight: oil (and the above without the panel)
         trinket = true,         -- the same: trinket to change
     },
@@ -244,7 +245,6 @@ ns.defaults = {
     groupClass = true,          -- and the class, in a corner of the icon
     oath = true,                -- its line for Oath of Light
     groupCombat = false,        -- the panel stays in a fight
-    cleanse = true,             -- in a fight: which allies can be cleansed, and a click to do it
     swap = "auto",              -- when to change Seal; which one stores: "auto" (weapon speed) | "command" | "righteousness" | "never"
     threat = "auto",            -- for whom: "auto" (a tank) | "always"
     oils = "always",            -- weapon oils and stones: "always" | "instance" | "never"
@@ -254,13 +254,13 @@ ns.defaults = {
     -- { row = "free", x, y, size } (as for the spells).
     reminderPlaces = {},
     sizes = {
-        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, threat = 16, prep = 22, group = 22,
+        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, threat = 16, prep = 22, group = 22, cleanse = 22,
     },
     -- Where the icon rows go: "stack" (inside the HUD, the default), or
     -- detached as a "row" or a "column" whose top-left corner sits at x, y
     -- from the HUD's top centre (nil until first moved: beside the HUD).
     -- perLine: icons per line, or per column (0 = automatic).
-    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" }, group = { mode = "stack" } },
+    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" }, group = { mode = "stack" }, cleanse = { mode = "stack" } },
     manaText = true,
     manaCost = true,            -- mark the cost of the main attack
     manaCast = true,            -- show what the spell being cast will take
@@ -306,6 +306,7 @@ function ns.LoadSettings()
     if type(DurandalDB) ~= "table" then DurandalDB = {} end
     mergeDefaults(DurandalCharDB, ns.defaults)
     ns.db = DurandalCharDB
+    if type(ns.db.cleanse) == "boolean" then ns.db.modules.cleanse, ns.db.cleanse = ns.db.cleanse, nil end      -- 0.2.1
     if not fresh and ns.db.welcomed == nil then ns.db.welcomed = true end
 end
 

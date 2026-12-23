@@ -73,6 +73,7 @@ local function rebuild()
         local mana = ns.modules.mana
         place("prep", prep, width, mana and mana.enabled and mana.frame or root)
         place("group", ns.modules.group, width, mana and mana.enabled and mana.frame or root)
+        place("fight", ns.modules.fight, width)
         place("cleanse", ns.modules.cleanse, width)
         place("swap", ns.modules.swap, width)
     end

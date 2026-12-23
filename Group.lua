@@ -257,6 +257,29 @@ local function examples()
 end
 group.Examples = examples
 
+-- Sizes and steps of a block of icons with their names: beside them, or under
+-- those of a row. room: what follows each icon (Cleanse.lua), or nil.
+function group.Grid(key, room)
+    local layout, size = ns.RowLayout(key), ns.db.sizes[key]
+    local detached = layout.mode ~= "stack"
+    local row, names = layout.mode == "row", ns.db.groupNames and true or false
+    local beside, below = names and not row and NAME_WIDTH or 0, names and row and NAME_BELOW or 0
+    local stepX, stepY = size + GAP + beside, size + GAP + below
+    if below > 0 then stepX = math.max(stepX, NAME_CELL + GAP) end
+    local shift = below > 0 and (stepX - GAP - size) / 2 or 0
+    if room and row then stepY = stepY + room elseif room then stepX = stepX + room end
+    return { size = size, row = row, names = names, beside = beside, below = below, stepX = stepX, stepY = stepY, shift = shift,
+        perLine = detached and tonumber(layout.perLine) or 0, toLeft = ns.GrowsLeft(key) }
+end
+function group.PlaceName(text, icon, grid)
+    local under = grid.below > 0
+    UI.SetFont(text, under and 9 or math.max(9, math.floor(grid.size * 0.5)))
+    text:ClearAllPoints()
+    if under then text:SetPoint("TOP", icon, "BOTTOM", 0, -1) else text:SetPoint("LEFT", icon, "RIGHT", 5, 0) end
+    text:SetWidth(under and NAME_CELL or NAME_WIDTH - 8)
+    text:SetJustifyH(under and "CENTER" or "LEFT")
+end
+
 function update()
     local f = group.frame
     if not f then return end
@@ -276,15 +299,9 @@ function update()
             for _, unit in ipairs(UNITS) do wanted[unit] = allyLine(unit, effects[unit]) end
         end
     end
-    local layout, size = ns.RowLayout("group"), ns.db.sizes.group
-    local row = layout.mode == "row"
-    local perLine = group.detached and tonumber(layout.perLine) or 0
-    -- The names: beside the icons, or under those of a row.
-    local names = ns.db.groupNames
-    local beside, below = names and not row and NAME_WIDTH or 0, names and row and NAME_BELOW or 0
-    local stepX, stepY = size + GAP + beside, size + GAP + below
-    if below > 0 then stepX = math.max(stepX, NAME_CELL + GAP) end
-    local shift = below > 0 and (stepX - GAP - size) / 2 or 0
+    local grid = group.Grid("group", ns.modules.cleanse:Beside())
+    local size, names, row, perLine, shift = grid.size, grid.names, grid.row, grid.perLine, grid.shift
+    local beside, below, stepX, stepY = grid.beside, grid.below, grid.stepX, grid.stepY
     local count, columns, rows, at = 0, 0, 0, {}
     for _, key in ipairs(LINES) do
         local mark, line = marks[key], wanted[key]
@@ -293,11 +310,7 @@ function update()
             mark:SetIconSize(size)
             paint(mark, line)
             mark.name:SetShown(names)
-            UI.SetFont(mark.name, below > 0 and 9 or math.max(9, math.floor(size * 0.5)))
-            mark.name:ClearAllPoints()
-            if below > 0 then mark.name:SetPoint("TOP", mark, "BOTTOM", 0, -1) else mark.name:SetPoint("LEFT", mark, "RIGHT", 5, 0) end
-            mark.name:SetWidth(below > 0 and NAME_CELL or NAME_WIDTH - 8)
-            mark.name:SetJustifyH(below > 0 and "CENTER" or "LEFT")
+            group.PlaceName(mark.name, mark, grid)
             UI.CornerSize(mark, size)
             local along, across = count, 0
             if perLine > 0 then along, across = count % perLine, math.floor(count / perLine) end
@@ -311,10 +324,9 @@ function update()
             mark.choice, mark.choices, mark.next, mark.hovered = nil, nil, nil, nil
         end
     end
-    local toLeft = group.detached and ns.GrowsLeft("group") or false
-    -- For the cells that take this place in a fight (Cleanse.lua).
-    group.grid = { size = size, stepX = stepX, stepY = stepY, shift = shift, below = below, beside = beside, row = row, perLine = perLine, toLeft = toLeft }
-    -- What a fight keeps (Cleanse.lua): the lines as they were, and their places.
+    local toLeft = grid.toLeft
+    group.grid = grid
+    -- What a fight keeps (Fight.lua): the lines as they were, and their places.
     local keep = not moving and wanted.player ~= nil and {} or nil
     local shape = table.concat({ size, stepX, stepY, shift, columns, tostring(toLeft) }, " ")
     for _, one in ipairs(at) do
@@ -337,11 +349,12 @@ function update()
     if keep then
         local same = shape == group.shape
         group.last, group.shape = keep, shape
+        ns.modules.fight:Follow(same)
         ns.modules.cleanse:Follow(same)
     end
 end
 group.Update = function() update() end
-group.UNITS, group.GAP, group.NAME_CELL, group.NAME_WIDTH = UNITS, GAP, NAME_CELL, NAME_WIDTH
+group.UNITS, group.GAP, group.LOW = UNITS, GAP, LOW
 group.ClassOf, group.ClassColor, group.WriteName, group.LINES = classOf, classColor, writeName, LINES
 
 ns.Listen("INIT", function()

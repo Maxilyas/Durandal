@@ -469,6 +469,15 @@ for _, page in ipairs({ "hud", "look", "more" }) do
         ns.db.threat = "always" M.player.known[1328548], M.player.known[20423], M.player.talents[1310735] = true, true, 1
         M.fire("SPELLS_CHANGED") M.fire("PLAYER_TALENT_UPDATE") M.advance(2)
         for _, key in ipairs({ "threat", "seal", "group" }) do pressPart(key) touchAll() end
+        ns.db.modules.group, ns.db.modules.cleanse, ns.db.groupCombat = true, true, false
+        ns.db.rowLayout.group, ns.db.rowLayout.cleanse = { mode = "stack" }, { mode = "stack" }
+        ns.RequestRebuild() M.advance(0.1)
+        pressPart("group")
+        press(find(function(f) return f.__kind == "Button" and visible(f) and textOf(f) == ns.L.CLEANSE_OPEN end), "the page of cleansing, from the panel's")
+        check("cleansing has its own page", part("cleanse") and part("cleanse").mark:IsShown())
+        touchAll()
+        ns.db.rowLayout.cleanse = { mode = "column" } ns.RequestRebuild() M.advance(0.1)
+        pressPart("cleanse") touchAll()
         -- Without the panel, the reminders have more to set.
         ns.db.modules.group = false ns.RequestRebuild() M.advance(0.1)
         pressPart("prep")

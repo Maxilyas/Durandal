@@ -472,6 +472,7 @@ end
 local SIZE_RANGE = {
     buffs = { 14, 40 }, tiles = { 20, 56 }, seal = { 10, 32 }, mana = { 8, 32 }, swing = { 3, 14 },
     main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, threat = { 10, 28 }, prep = { 16, 40 }, group = { 16, 40 },
+    cleanse = { 16, 56 },
 }
 local MAX_PER_LINE = 20
 local PREP = { "blessing", "aura", "fury", "oil" }
@@ -491,7 +492,7 @@ local PART_SWITCHES = {
     main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
     util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } } },
     group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" }, { "GROUP_OATH", db, "oath", { "oathOfLight" } } },
-        { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" }, { "GROUP_CLEANSE", db, "cleanse", { "cleanse", "purify" } } } },
+        { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" } } },
 }
 -- An alert about spells is only offered to who knows one of them.
 local function offered(entry)
@@ -526,7 +527,8 @@ local function buildPart(parent, key)
 
     local range = SIZE_RANGE[key]
     if range then
-        column:Add(C.Slider(page, frame, SIDE, 96, "SIZE", range[1], range[2], 1, getter(sizes, key), setter(sizes, key), "%d"), 14)
+        column:Add(C.Slider(page, frame, SIDE, 96, "SIZE", range[1], range[2], 1, getter(sizes, key), setter(sizes, key), "%d"), 14, nil,
+            key == "cleanse" and function() return ns.RowLayout(key).mode ~= "stack" end or nil)       -- else the size of the panel
     end
 
     if key == "mana" then
@@ -613,21 +615,33 @@ local function buildPart(parent, key)
             end, "%d"), 14, nil, function() return ns.ReminderPlace("trinket") ~= nil end)
     end
 
-    if key == "main" or key == "util" or key == "items" or key == "prep" or key == "group" then
+    if key == "main" or key == "util" or key == "items" or key == "prep" or key == "group" or key == "cleanse" then
         column:Add(placeBlock(page, frame, key), 16)
         local help = note(frame, SIDE, key == "prep" and "REMINDERS_MOVE" or key == "group" and "GROUP_MOVE" or "PLACE_HELP")
+        if key == "cleanse" then
+            local stack = note(frame, SIDE, "CLEANSE_PLACE")
+            column:Add(stack, 8, stack.Fit, function() return ns.RowLayout(key).mode == "stack" end)
+        end
         column:Add(help, 8, help.Fit, function() return key == "prep" or key == "group" or ns.RowLayout(key).mode ~= "stack" end)
         column:Add(C.Stepper(page, frame, SIDE,
             function() return ns.RowLayout(key).mode == "column" and L.PER_COLUMN or L.PER_LINE end,
             function() return tonumber(ns.RowLayout(key).perLine) or 0 end,
             function(v) ns.RowLayout(key).perLine = v apply() end, 0, MAX_PER_LINE,
             function(v) return v > 0 and tostring(v) or L.AUTO end), 10, nil,
-            function() return (key ~= "prep" and key ~= "group") or ns.RowLayout(key).mode ~= "stack" end)
+            function() return (key ~= "prep" and key ~= "group" and key ~= "cleanse") or ns.RowLayout(key).mode ~= "stack" end)
         local function apart() return ns.RowLayout(key).mode ~= "stack" end
         column:Add(heading(frame, "GROW"), 14, nil, apart)
         column:Add(C.Segments(page, frame, SIDE, { { "auto", "AUTO" }, { "right", "GROW_right" }, { "left", "GROW_left" } },
             function() return ns.RowLayout(key).grow or "auto" end,
             function(side) ns.SetGrowth(key, side) apply() end), 8, nil, apart)
+    end
+
+    if key == "group" then
+        -- The part of a fight has its own page, and is not drawn at rest.
+        column:Add(C.Button(frame, 260, 28, "CLEANSE_OPEN", "plain", function()
+            shown.state = "combat"
+            selectPart("cleanse")
+        end), 14, nil, function() return ns.modules.cleanse.Spell() ~= nil end)
     end
 
     if key == "prep" then
@@ -960,10 +974,10 @@ end
 ---------------------------------------------------------------------------
 local MODELS = {
     { key = "essential", on = { tiles = true, seal = true, mana = true } },
-    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, threat = true, group = true, prep = true,
+    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, threat = true, group = true, cleanse = true, prep = true,
         trinket = true } },
     { key = "full", on = { buffs = true, tiles = true, seal = true, mana = true, swing = true, main = true, util = true,
-        items = true, castbar = true, threat = true, group = true, prep = true, trinket = true } },
+        items = true, castbar = true, threat = true, group = true, cleanse = true, prep = true, trinket = true } },
 }
 
 local function currentModel()

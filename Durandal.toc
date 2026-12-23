@@ -29,6 +29,7 @@ Trinkets.lua
 Click.lua
 Reminders.lua
 Group.lua
+Fight.lua
 Cleanse.lua
 Swap.lua
 Layout.lua

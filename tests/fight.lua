@@ -1,0 +1,103 @@
+-- The auras and blessings that stay in a fight (option), and the cleansing
+-- beside each ally.
+TESTDIR, ADDONDIR = arg[1], arg[2]
+dofile(TESTDIR .. "/boot.lua")
+local M, check = MOCK, BOOT.check
+BOOT.setup("shockadin")
+BOOT.know({ 1328548 })
+local ns = BOOT.load()
+M.fire("PLAYER_LOGIN")
+M.advance(1)
+local fight, cleanse, group = ns.modules.fight, ns.modules.cleanse, ns.modules.group
+local cells = fight.cells
+local USED
+M.onUse = function(kind, id, unit) USED = kind .. " " .. id .. " on " .. tostring(unit) end
+local function near(a, b) return math.abs(a - b) <= 1.5 end
+local function click(cell, which) USED = nil if cell and cell.button then M.secureClick(cell.button, which) end return USED end
+M.party = { { name = "Tank", class = "WARRIOR", auras = {} }, { name = "Mage", class = "MAGE", auras = {} }, { name = "Late", class = "MAGE", auras = {} } }
+M.player.auras[10293], M.player.auras[25290] = {}, { M.time + 3000, 3600 }
+M.party[1].auras[1328548] = { M.time + 3000, 3600 }
+M.fire("GROUP_ROSTER_UPDATE") M.advance(1.2)
+check("not unless asked for", ns.defaults.groupCombat == false and cells.aura == nil and not fight.enabled)
+local narrow = group.frame:GetWidth()
+ns.db.groupCombat = true
+ns.RequestRebuild() M.advance(1.2)
+local before = {}
+for _, line in ipairs(group.LINES) do if group.marks[line]:IsShown() then before[line] = { group.marks[line]:GetCenter() } end end
+check("the panel at rest: nothing more", before.aura and before.fury and before.oath and before.party3 and M.visibleAlpha(fight.frame) == 0 and M.visibleAlpha(cleanse.frame) == 0)
+local restSize, restEdge = group.marks.party2:GetWidth(), group.marks.party2.label.__points[1]
+M.setCombat(true) M.advance(1)
+local moved
+for line, at in pairs(before) do
+    local cx, cy = cells[line]:GetCenter()
+    if not (near(cx, at[1]) and near(cy, at[2])) or cells[line].art.__alpha ~= 1 then moved = line end
+end
+check("each line at the same place in the fight", M.visibleAlpha(fight.frame) == 1 and moved == nil, moved)
+check("the game draws the player's effects, on the right person", cells.aura.slot.box.unit == "player" and cells.party2.slot.box.unit == "party2" and cells.oath.slot.box.unit == "party1")
+-- The same look as at rest: no sweep, the time in the same corner
+local sweep, times = false, 0
+for _, f in ipairs(M.frames) do
+    local up = f.__parent
+    while up and up ~= cells.party2.slot.button do up = up.__parent end
+    if up and f.__kind == "Cooldown" then sweep = true end
+end
+check("no cooldown sweep over a blessing", not sweep)
+check("the time in the same corner as at rest", cells.party2.time and cells.party2.time.__points[1][1] == restEdge[1] and cells.aura.time == nil and cells.aura.check ~= nil)
+check("red underneath, seen once the effect is gone", cells.aura.art.wash:IsShown() and cells.party2.art.wash:IsShown())
+check("Righteous Fury not used: grey underneath", cells.fury.art.__alpha == 1 and not cells.fury.art.wash:IsShown())
+check("named as in the panel", cells.party1.name.__text == "Tank" and cells.oath.name.__text:match("Oath|r Tank$") ~= nil and cells.aura.name.__text ~= "")
+check("a click gives the blessing", click(cells.party2) == "spell 25290 on party2", USED)
+check("either button", click(cells.party2, "RightButton") == "spell 25290 on party2", USED)
+check("Righteous Fury too", click(cells.fury) == "spell 25780 on player", USED)
+check("an aura that is up is not cast again by mistake", click(cells.aura) == nil, USED)
+
+-- Cleansing: beside each ally, always there
+local bx, by = cleanse.cells.party2:GetCenter()
+check("an icon to cleanse beside each ally, on the same line", M.visibleAlpha(cleanse.frame) == 1 and cleanse.cells.party2.art.__alpha > 0.2
+    and near(by, before.party2[2]) and bx > before.party2[1] + 90, bx .. " " .. by)
+check("after the name, not over it", not cleanse.cells.party2.name:IsShown() and not cleanse.cells.party2.art.badge:IsShown())
+check("one click cleanses", click(cleanse.cells.party2) == "spell 4987 on party2", USED)
+local l1, b1, w1, h1 = M.rect(cells.party2.button)
+local l2 = M.rect(cleanse.cells.party2.button)
+check("the two buttons do not overlap", l2 >= l1 + w1 - 1, l1 + w1 .. " " .. l2)
+check("nothing refused by the game", #M.blocked == 0 and (M.forbiddenHits or 0) == 0, table.concat(M.blocked, " "))
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1328548) M.advance(0.1)
+check("Oath of Light given to someone else meanwhile: grey, not a false alarm", not cells.oath.art.wash:IsShown())
+M.party[1].auras[1328548], M.party[2].auras[1328548] = nil, { M.time + 3600, 3600 }
+M.setCombat(false) M.advance(1.2)
+M.setCombat(true)
+check("on the new one the next time", cells.oath.slot.box.unit == "party2" and cells.oath.art.wash:IsShown())
+M.setCombat(false)
+
+-- As a row: under each ally
+ns.db.rowLayout.group = { mode = "row", x = 150, y = -20 } ns.RequestRebuild() M.advance(1.2)
+M.setCombat(true)
+local px, py = cells.party1:GetCenter()
+bx, by = cleanse.cells.party1:GetCenter()
+check("as a row: under each ally", near(bx, px) and by < py - 22, bx .. " " .. by .. " / " .. px .. " " .. py)
+M.setCombat(false)
+ns.db.rowLayout.group = { mode = "column", x = 150, y = -20, perLine = 4 } ns.RequestRebuild() M.advance(1.2)
+M.setCombat(true)
+px = cells.party1:GetCenter()
+local other = cells.aura:GetCenter()
+bx = cleanse.cells.player:GetCenter()
+check("several columns: room for it between them", bx > other and bx < px - 11, other .. " " .. bx .. " " .. px)
+M.setCombat(false)
+ns.db.rowLayout.group = { mode = "stack" }
+
+M.party = {} M.fire("GROUP_ROSTER_UPDATE") ns.RequestRebuild() M.advance(1.2)
+M.setCombat(true)
+check("alone: only the player's lines", cells.player.art.__alpha == 1 and cells.party1.art.__alpha == 0 and not cells.party1.button:IsShown() and cleanse.cells.party1.art.__alpha == 0)
+M.setCombat(false)
+ns.db.modules.cleanse = false ns.RequestRebuild() M.advance(1.2)
+check("without cleansing: no room lost", near(group.frame:GetWidth(), narrow))
+M.setCombat(true) M.advance(1)
+check("and nothing drawn for it", M.visibleAlpha(cleanse.frame) == 0 and M.visibleAlpha(fight.frame) == 1)
+M.setCombat(false)
+ns.db.groupCombat, ns.db.modules.cleanse = false, true ns.RequestRebuild() M.advance(1.2)
+M.setCombat(true)
+check("back to cleansing only, in place of the panel", M.visibleAlpha(fight.frame) == 0 and click(cells.player) == nil and near(select(1, cleanse.cells.player:GetCenter()), before.aura[1])
+    and near(select(2, cleanse.cells.player:GetCenter()), before.aura[2]) and click(cleanse.cells.player) == "spell 4987 on player", USED)
+M.setCombat(false)
+SlashCmdList["DURANDAL"]("diag")
+BOOT.finish("fight")

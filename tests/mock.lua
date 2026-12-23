@@ -436,6 +436,12 @@ function CreateFrame(kind, name, parent, template)
     return made
 end
 function CreateFont(name) local f = newWidget("Font", nil, name) return f end
+C_StringUtil = { CreateNumericRuleFormatter = function()
+    return { SetBreakpoints = function(self, list)
+        for _, b in ipairs(list) do assert(type(b.threshold) == "number" and type(b.format) == "string" and type(b.components) == "table", "breakpoint") end
+        self.breakpoints = list
+    end }
+end }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 
 UIParent = newWidget("Frame", nil, "UIParent")
@@ -450,6 +456,7 @@ Enum = {
     AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 },
     PowerType = { Mana = 0 },
     PlayerSwingType = { MainHand = 0, OffHand = 1, Ranged = 2 },
+    NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 },
     LuaCurveType = { Linear = 0, Step = 1 },
     DurationTextBindingProperty = { RemainingDuration = 0 },
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
