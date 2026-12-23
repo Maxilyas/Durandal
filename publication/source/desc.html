@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:BC;font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(fonts/barlow-condensed-latin-700-normal.woff2)}
+@font-face{font-family:B;font-weight:500;src:url(fonts/barlow-latin-500-normal.woff2)}
+*{box-sizing:border-box;margin:0}body{background:#000;width:1600px}
+.s{width:1600px;position:relative;overflow:hidden;color:#eceef2;background:#11151c;font:500 30px/1.25 B}
+#top{height:620px}#top .v{position:absolute;right:40px;top:40px;width:560px;height:540px;border-radius:14px;overflow:hidden}#top .v img{position:absolute;left:0;bottom:0;width:560px}
+#top .r{position:absolute;left:80px;top:0;bottom:0;width:860px;display:flex;flex-direction:column;justify-content:center;gap:20px}
+h1{font:700 176px/.88 BC;letter-spacing:-1px}h2{font:600 66px/1.04 BC;color:#ffd35c}
+#alerts{height:500px;display:flex;gap:28px;padding:32px 28px}#alerts div{flex:1}#alerts img{width:100%;border-radius:12px;display:block}
+#alerts p{font:600 40px/1 BC;margin-bottom:18px;display:flex;align-items:center;gap:14px}.o{width:22px;height:22px;border-radius:11px;display:inline-block}
+#look{height:578px}#look img{position:absolute;left:330px;top:42px;width:940px;border-radius:12px}
+.l{position:absolute;font:600 35px/1.05 BC;width:276px}.l.a{left:24px;text-align:right}.l.z{left:1312px;width:270px}
+.n{position:absolute;height:3px;background:#ffd35c}.n::after{content:"";position:absolute;width:13px;height:13px;border-radius:7px;background:#ffd35c;top:-5px}
+.n.a::after{right:-6px}.n.z::after{left:-6px}
+#bless{height:600px}#bless img{position:absolute;left:64px;top:44px;width:806px;border-radius:12px}
+.c{position:absolute;top:532px;width:150px;text-align:center;font:600 31px/1 BC;color:#eceef2}
+#bless ul{position:absolute;left:940px;top:0;bottom:0;width:600px;list-style:none;padding:0;display:flex;flex-direction:column;justify-content:center;gap:30px}
+#bless li{font:600 44px/1.08 BC}#bless li span{display:block;font:500 28px/1.3 B;color:#a8b0be;margin-top:6px}
+#builds{height:216px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;padding:28px}
+#builds div{border-radius:12px;padding:20px 20px;color:#11151c;display:flex;flex-direction:column;justify-content:space-between;font:600 29px/1 BC}#builds b{font:700 46px/.96 BC}
+</style>
+<div class="s" id="top"><div class="v"><img src="captures/hero.png"></div><div class="r"><h1>Durandal</h1><h2>Know when to strike,<br>and when to heal</h2><p style="color:#aab2c0;font-size:33px">A Paladin HUD for World of Warcraft: Forever</p></div></div>
+<div class="s" id="alerts"><div><p><i class="o" style="background:#ff3b30"></i>You are fighting without a Seal</p><img src="captures/noseal.png"></div><div><p><i class="o" style="background:#ffc70d"></i>Your best attack is ready</p><img src="captures/best.png"></div></div>
+<div class="s" id="look"><img src="captures/look.png">
+<div class="l a" style="top:206px">Your Seal and the time it has left</div><div class="n a" style="left:314px;top:246px;width:50px"></div>
+<div class="l a" style="top:300px">Gold mark: the mana to keep for your heals</div><div class="n a" style="left:314px;top:323px;width:135px"></div>
+<div class="l a" style="top:420px">Your best attack, lit</div><div class="n a" style="left:314px;top:466px;width:152px"></div>
+<div class="l z" style="top:98px">Effects of your talents</div><div class="n z" style="left:872px;top:130px;width:426px"></div>
+<div class="l z" style="top:288px">Your mana, and the next hit under it</div><div class="n z" style="left:1240px;top:322px;width:58px"></div>
+<div class="l z" style="top:432px">Cooldowns and your key bindings</div><div class="n z" style="left:985px;top:466px;width:313px"></div></div>
+<div class="s" id="bless"><img src="captures/bless.png">
+<div class="c" style="left:66px">Ally</div><div class="c" style="left:227px">You</div><div class="c" style="left:387px;">Oath of Light</div><div class="c" style="left:548px">Fury</div><div class="c" style="left:708px">Aura</div>
+<ul><li>Who has your blessing<span>And for how long. Red when it is missing.</span></li><li>One click gives it<span>The mouse over it lists the others.</span></li><li>Only yours count<span>Not those of another paladin.</span></li></ul></div>
+<div class="s" id="builds"><div style="background:#ffd35c">Holy<b>Shockadin</b></div><div style="background:#ffd35c">Holy<b>Light's Vigil</b></div><div style="background:#6bbdff">Protection<b>Holy Shield</b></div><div style="background:#ff8a57">Retribution<b>Vengeance</b></div><div style="background:#ff8a57">Retribution<b>Unsealed Wrath</b></div></div>

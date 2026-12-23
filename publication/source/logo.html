@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:BC;font-weight:700;src:url(fonts/barlow-condensed-latin-700-normal.woff2)}
+@font-face{font-family:BC;font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2)}
+body{margin:0;background:#000}#logo{width:1024px;height:1024px}</style>
+<svg id="logo" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="bg" cx="50%" cy="36%" r="75%"><stop offset="0" stop-color="#2b2614"/><stop offset=".45" stop-color="#141821"/><stop offset="1" stop-color="#0b0e14"/></radialGradient>
+<linearGradient id="blade" x1="0" x2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#fffdf2"/><stop offset=".5" stop-color="#ffd35c"/><stop offset="1" stop-color="#e6a92b"/></linearGradient>
+<linearGradient id="mana" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6fa8ff"/><stop offset="1" stop-color="#2f62d9"/></linearGradient>
+<filter id="glow" x="-150%" y="-30%" width="400%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+<filter id="soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<!-- the sword, upright: its blade is light, its guard is the mana bar -->
+<path d="M256 22 L276 58 V232 H236 V58 Z" fill="#ffcf4d" opacity=".75" filter="url(#glow)"/>
+<path d="M256 22 L276 58 V232 H236 V58 Z" fill="url(#blade)"/>
+<rect x="96" y="232" width="320" height="42" fill="#3f78f0" opacity=".45" filter="url(#soft)"/>
+<rect x="96" y="232" width="320" height="42" fill="#07090d"/>
+<rect x="100" y="236" width="226" height="34" fill="url(#mana)"/>
+<rect x="100" y="236" width="226" height="9" fill="#fff" opacity=".22"/>
+<rect x="160" y="232" width="5" height="42" fill="#ffd35c"/>
+<rect x="323" y="230" width="5" height="46" fill="#fff"/>
+<rect x="244" y="278" width="24" height="44" rx="3" fill="#8a5a2b"/><path d="M244 290h24M244 302h24M244 314h24" stroke="#5d3b19" stroke-width="4"/>
+<circle cx="256" cy="333" r="13" fill="#ffd35c"/><circle cx="256" cy="333" r="6" fill="#fff7da"/>
+<text x="256" y="437" text-anchor="middle" font-family="BC" font-weight="700" font-size="100" letter-spacing="3" fill="#ffd35c">DURANDAL</text>
+<text x="256" y="480" text-anchor="middle" font-family="BC" font-weight="600" font-size="34" letter-spacing="13" fill="#a4acba">PALADIN HUD</text>
+</svg>

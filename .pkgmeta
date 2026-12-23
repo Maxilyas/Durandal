@@ -11,5 +11,6 @@ ignore:
   - tests
   - VERSION
   - RELEASING.md
+  - CLAUDE.md
   - README.fr.md
   - publication
