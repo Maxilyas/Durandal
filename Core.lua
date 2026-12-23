@@ -233,13 +233,20 @@ ns.defaults = {
         util = true,            -- utility icons
         items = true,           -- trinkets, potions, bandages, healthstones
         castbar = true,         -- target cast + interrupt alert
+        threat = true,          -- enemies that attack an ally (for a tank)
         group = true,           -- blessings panel: aura, Righteous Fury, own blessing on each ally
         prep = true,            -- before a fight: oil (and the above without the panel)
         trinket = true,         -- the same: trinket to change
     },
     prep = { blessing = true, aura = true },       -- which of them, without the panel
-    fury = "auto",              -- Righteous Fury: "auto" (a tank, or whoever uses it) | "always" | "never"
+    fury = "auto",              -- Righteous Fury missing in red: "auto" (a tank, or whoever uses it) | "always"; "never": not shown
     groupNames = true,          -- names beside the icons of the panel
+    groupClass = true,          -- and the class, in a corner of the icon
+    oath = true,                -- its line for Oath of Light
+    groupCombat = false,        -- the panel stays in a fight
+    cleanse = true,             -- in a fight: which allies can be cleansed, and a click to do it
+    swap = "auto",              -- when to change Seal; which one stores: "auto" (weapon speed) | "command" | "righteousness" | "never"
+    threat = "auto",            -- for whom: "auto" (a tank) | "always"
     oils = "always",            -- weapon oils and stones: "always" | "instance" | "never"
     trinkets = "always",        -- trinket to change: "always" | "instance"
     -- Where the player put each reminder ("blessing", "aura", "trinket"...),
@@ -247,7 +254,7 @@ ns.defaults = {
     -- { row = "free", x, y, size } (as for the spells).
     reminderPlaces = {},
     sizes = {
-        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, prep = 22, group = 22,
+        buffs = 22, tiles = 34, seal = 16, mana = 15, swing = 5, main = 30, util = 25, items = 25, castbar = 12, threat = 16, prep = 22, group = 22,
     },
     -- Where the icon rows go: "stack" (inside the HUD, the default), or
     -- detached as a "row" or a "column" whose top-left corner sits at x, y
@@ -266,6 +273,7 @@ ns.defaults = {
     glow = {
         attack = true,          -- the main attack of the build is ready
         execute = true,         -- Hammer of Wrath and Exorcism, when they can be used
+        taunt = true,           -- the target attacks an ally and the taunt is ready
         missing = true, expiring = true, interrupt = true,
     },
     glowColor = "gold",         -- highlight colour: see Widgets.HIGHLIGHTS, or "theme"

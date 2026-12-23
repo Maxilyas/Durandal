@@ -70,7 +70,8 @@ end
 local NAMES = { [20930] = "Horion sacré", [20271] = "Jugement", [10333] = "Frappe sacrée", [20924] = "Consécration", [10314] = "Exorcisme",
     [24239] = "Marteau de courroux", [20216] = "Faveur divine", [10308] = "Marteau de la justice", [1020] = "Bouclier divin", [10310] = "Imposition des mains",
     [10278] = "Bénédiction de protection", [1044] = "Bénédiction de liberté", [20293] = "Sceau de piété", [20154] = "Sceau de piété", [20920] = "Sceau d'autorité", [20357] = "Sceau de sagesse",
-    [20423] = "Sceau de fureur", [25291] = "Bénédiction de puissance", [25290] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois", [133] = "Boule de feu" }
+    [20423] = "Sceau de fureur", [25291] = "Bénédiction de puissance", [25290] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois", [133] = "Boule de feu",
+    [10293] = "Aura de dévotion", [10301] = "Aura de vindicte", [19746] = "Aura de concentration", [25780] = "Fureur vertueuse", [1328548] = "Oath of Light" }
 local plainName = C_Spell.GetSpellName
 C_Spell.GetSpellName = function(id) return NAMES[id] or plainName(id) end
 C_Spell.GetSpellTexture = function(id) return "spell:" .. id end
@@ -115,18 +116,43 @@ else
     elseif scene == "reminders-apart" then
         ns.db.reminderPlaces.trinket = { row = "free", x = 150, y = -150, size = 30 }
         ns.RequestRebuild() clickPart("trinket") clickValue("rest")
-    elseif scene == "list" then
+    elseif scene == "list" or scene:find("^fight") or scene:find("^panel") then
         DurandalOptions:Hide()
         ns.seal = { key = "sealOfRighteousness", start = M.time - 8, dur = 30 }
         M.player.auras[20293] = { M.time + 22, 30 }
         M.advance(2.5)
         know({ 1328548 })
-        M.party = { { name = "Brannor", class = "WARRIOR", auras = { [20217] = { M.time + 3100, 3600 }, [1328548] = { M.time + 3000, 3600 } } },
-            { name = "Lyselle", class = "MAGE", auras = { [25290] = { M.time + 200, 3600 } } }, { name = "Tomek", class = "PALADIN", auras = {} } }
-        M.player.auras[10293], M.player.auras[25780], M.player.auras[25290] = {}, { M.time + 1500, 1800 }, { M.time + 2400, 3600 }
+        M.party = { { name = "Brannor", class = "WARRIOR", role = "TANK", auras = { [20217] = { M.time + 3100, 3600 }, [1328548] = { M.time + 3000, 3600 } } },
+            { name = "Lyselle", class = "MAGE", auras = { [25290] = { M.time + 200, 3600 } } }, { name = "Tomek", class = "HUNTER", auras = {} } }
+        M.player.auras[10293], M.player.auras[25290] = {}, { M.time + 2400, 3600 }
+        if scene == "panel-missing" then M.player.auras[10293], M.party[1].auras[1328548] = nil, nil end
+        if scene == "panel-row" then ns.db.rowLayout.group = { mode = "row", x = 125, y = -60 } end
+        ns.db.groupCombat = scene == "fight-all"
         M.fire("SPELLS_CHANGED") M.advance(2.5)
-        M.point(ns.modules.group.marks[os.getenv("DURANDAL_KIND") or "party1"].button)
-        M.advance(0.1)
+        if scene == "fight-all" then ns.RequestRebuild() M.advance(1.5) end
+        if scene:find("^fight") then
+            M.setCombat(true) M.advance(1)
+            -- What the game would draw: a poison on one ally.
+            for _, f in ipairs(M.frames) do if f.__kind == "AuraButton" then f.__shown = false end end
+            local button = ns.modules.cleanse.cells.party2.removable.button
+            button.__shown = true
+            for line, id in pairs(ns.db.groupCombat and { aura = 10293, player = 25290, party1 = 20217, oath = 1328548 } or {}) do
+                local mine = ns.modules.cleanse.cells[line].mine.button
+                mine.__shown = true
+                for _, f in ipairs(M.frames) do
+                    if f.__parent == mine and f.__kind == "Texture" and f.__layer == "ARTWORK" then f.__texture = "spell:" .. id end
+                end
+            end
+            for _, f in ipairs(M.frames) do
+                if f.__parent == button and f.__kind == "Texture" and f.__layer == "ARTWORK" then f.__texture = "item:20844" end
+            end
+            M.target = { hostile = true, guid = "Creature-1", threat = { player = 1, party2 = 3 } }
+            ns.db.threat = "always" ns.modules.threat.enabled = true
+            M.fire("PLAYER_TARGET_CHANGED") M.advance(0.5)
+        else
+            M.point(ns.modules.group.marks[os.getenv("DURANDAL_KIND") or "party1"].button)
+            M.advance(0.1)
+        end
     elseif scene == "trinket-first" then
         ns.PutReminder("trinket", "blessing")
         ns.RequestRebuild() clickPart("trinket") clickValue("rest")
@@ -178,6 +204,7 @@ else
 end
 M.advance(0.2)
 
+M.combat = false                             -- everything can be looked at from here on
 -- Geometry with scales: rectangles in UIParent units.
 local function scaleOf(f)
     local s = 1
@@ -278,10 +305,11 @@ local function visit(f, level, alpha, clip)
         visit(child, region and own or (child.__levelSet and child.__level or own + 1), alpha, clip)
     end
 end
-if scene == "list" then                      -- the HUD itself, the mouse over a reminder
+local HUD = scene == "list" or scene:find("^fight") or scene:find("^panel")
+if HUD then                                  -- the HUD itself, the mouse over a reminder
     -- Placed by screen coordinates on the mock's screen, narrower than this one.
-    local point = ns.Click.list.__points[1]
-    point[4] = point[4] + (UIParent.__w - 1024) / 2
+    local point = ns.Click.list and ns.Click.list.__points[1]
+    if point then point[4] = point[4] + (UIParent.__w - 1024) / 2 end
     visit(ns.root, 1, 1, nil)
     visit(ns.Click.holder, 60, 1, nil)
 else
@@ -294,7 +322,7 @@ table.sort(pieces, function(a, b)
     return a.index < b.index
 end)
 local l, b, w, h = M.rect(DurandalOptions)
-if scene == "list" then l, b, w, h = M.rect(ns.root) l, b, w, h = l - 60, b - 60, w + 260, h + 100 end
+if HUD then l, b, w, h = M.rect(ns.root) l, b, w, h = l - 60, b - 30, w + 420, h + 80 end
 io.write(string.format('{"window":[%.2f,%.2f,%.2f,%.2f],"pieces":[\n', l, b, w, h))
 for i, p in ipairs(pieces) do io.write(p.out, i < #pieces and ",\n" or "\n") end
 io.write("]}\n")

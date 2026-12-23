@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1
+
+Blessings panel:
+
+- What is active stands out: gold edge, and a green tick on an aura. What is missing is red. Righteous Fury has its line as soon as you know it: lit when it is up, grey when it is not, red only for a tank or if you use it.
+- Each line says who it is about: the class in a corner of the icon, and the name, also when the panel is a row (under the icons).
+- Oath of Light has its own line: who has it, you included, and the time left. It was only looked for on your allies before. Mouse over to choose someone else; it can be switched off.
+- In a fight, the place of the panel shows which allies can be cleansed: the game draws the effect, one click removes it. An option (off) keeps the auras and blessings on screen instead, red once they are gone.
+
+New:
+
+- Protection: in a group, a line above the HUD tells when your target attacks an ally, when you are about to lose it, and how many other enemies are not on you. The taunt lights up in red. Nothing shows when all is well.
+- Retribution with Unsealed Wrath (level 40): the Seal to take next lights up left of the Seal bar, after 3 Echoes, then once they are released.
+- A row or a column that stands on its own can go on towards the right or towards the left when icons are added. On "Auto", nothing changes.
+
 ## 0.2.0
 
 - Blessings panel, right of the HUD and out of combat: your aura, Righteous Fury if you use it, you, and each ally of your group with the blessing **you** gave them and its time left. Click to give it, mouse over to choose another one. The choice is remembered for each ally, and for each class.

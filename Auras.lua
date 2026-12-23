@@ -181,8 +181,8 @@ local function anchorNative(button, tile)
     end)
 end
 
-local function newBox(name, unit)
-    local ok, box = pcall(CreateFrame, "AuraContainer", nil, ns.root, "CustomAuraContainerTemplate")
+local function newBox(name, unit, host)
+    local ok, box = pcall(CreateFrame, "AuraContainer", nil, host or ns.root, "CustomAuraContainerTemplate")
     if not ok or not box then
         note("container " .. name, box)
         return nil
@@ -265,6 +265,55 @@ local function addGroup(box, flow, unit, size)
     native.groups[flow] = group
     return group
 end
+
+-- For the other files: one button drawn by the game in `host`, whose opacity
+-- the caller may change at any time (never its place in a fight). style(button)
+-- draws it. Returns { button }, or nil when the game refuses or it is too early.
+ns.StyleGameAura = styleNative
+ns.ChildOfGameAura = childFrame
+function ns.GameAura(name, unit, host, filter, candidates, style, level)
+    if not (native.ok and canTouchNative()) then return nil end
+    local box = newBox(name, unit, host)
+    if not box then return nil end
+    local ok, button = pcall(box.AddAuraSlot, box, "durandal_" .. name, filter, {
+        candidateFilters = candidates,
+        sortMethod = AuraContainerSortMethod.ExpirationOnly,
+        initializeFrame = function(b)
+            local styled, err = pcall(style, b)
+            if not styled then note(name .. " style", err) end
+        end,
+    })
+    if not ok or not button then
+        note("slot " .. name, button)
+        native.boxes[name] = nil
+        Method(box, "Hide")
+        return nil
+    end
+    if level then Method(box, "SetFrameLevel", ns.root:GetFrameLevel() + level) end
+    Method(box, "SetUnit", unit)
+    Method(box, "SetEnabled", mode == "native")
+    Method(box, "UpdateAllAuras")
+    return { button = button, box = box, name = name, on = true }
+end
+-- Off, the game draws nothing there. On whom: may change too.
+function ns.SetGameAura(slot, on, unit)
+    if slot.on ~= on then
+        slot.on = on
+        Method(slot.box, "SetAuraSlotEnabled", "durandal_" .. slot.name, on)
+    end
+    if unit and native[slot.name .. "Unit"] ~= unit then
+        native[slot.name .. "Unit"] = unit
+        Method(slot.box, "SetUnit", unit)
+        Method(slot.box, "UpdateAllAuras")
+    end
+end
+-- Over `cell`, at its size.
+function ns.PlaceGameAura(button, parts, cell, size)
+    resizeNative(button, parts, size)
+    anchorNative(button, cell)
+end
+function ns.GameAuraReady() return mode == "native" and native.ok and canTouchNative() end
+function ns.RefreshGameAura(slot) if slot and mode == "native" then Method(slot.box, "UpdateAllAuras") end end
 
 local function enableBox(name)
     local box = native.boxes[name]

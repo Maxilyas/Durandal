@@ -465,6 +465,10 @@ for _, page in ipairs({ "hud", "look", "more" }) do
             pressPart(key)
             touchAll()
         end
+        -- For a tank, for Unsealed Wrath, for who can cleanse: parts of their own.
+        ns.db.threat = "always" M.player.known[1328548], M.player.known[20423], M.player.talents[1310735] = true, true, 1
+        M.fire("SPELLS_CHANGED") M.fire("PLAYER_TALENT_UPDATE") M.advance(2)
+        for _, key in ipairs({ "threat", "seal", "group" }) do pressPart(key) touchAll() end
         -- Without the panel, the reminders have more to set.
         ns.db.modules.group = false ns.RequestRebuild() M.advance(0.1)
         pressPart("prep")

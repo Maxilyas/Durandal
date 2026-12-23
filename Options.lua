@@ -471,7 +471,7 @@ end
 ---------------------------------------------------------------------------
 local SIZE_RANGE = {
     buffs = { 14, 40 }, tiles = { 20, 56 }, seal = { 10, 32 }, mana = { 8, 32 }, swing = { 3, 14 },
-    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, prep = { 16, 40 }, group = { 16, 40 },
+    main = { 20, 56 }, util = { 16, 48 }, items = { 16, 48 }, castbar = { 8, 24 }, threat = { 10, 28 }, prep = { 16, 40 }, group = { 16, 40 },
 }
 local MAX_PER_LINE = 20
 local PREP = { "blessing", "aura", "fury", "oil" }
@@ -480,6 +480,7 @@ local PREP = { "blessing", "aura", "fury", "oil" }
 -- it is about] }, ... }
 local PART_SWITCHES = {
     castbar = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt" }, { "SOUND_interrupt", sound, "interrupt" } } },
+    threat = { { "ALERTS", { "GLOW_taunt", glow, "taunt", { "sealOfFury" } } } },
     tiles = { { "ALERTS", { "GLOW_missing_tile", glow, "missing", { "holyShield" } } } },
     seal = { { "ALERTS", { "GLOW_missing", glow, "missing" }, { "GLOW_expiring", glow, "expiring" } } },
     mana = {
@@ -489,7 +490,8 @@ local PART_SWITCHES = {
     },
     main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
     util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } } },
-    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" } } },
+    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" }, { "GROUP_OATH", db, "oath", { "oathOfLight" } } },
+        { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" }, { "GROUP_CLEANSE", db, "cleanse", { "cleanse", "purify" } } } },
 }
 -- An alert about spells is only offered to who knows one of them.
 local function offered(entry)
@@ -560,6 +562,20 @@ local function buildPart(parent, key)
         column:Add(help, 8, help.Fit)
     end
 
+    if key == "seal" then
+        local function echoes() return (ns.talents.unsealedWrath or 0) > 0 end
+        column:Add(heading(frame, "SWAP"), 16, nil, echoes)
+        column:Add(C.Segments(page, frame, SIDE, { { "auto", "AUTO" }, { "command", "SWAP_command" }, { "righteousness", "SWAP_righteousness" },
+            { "never", "WHEN_never" } }, getter(db, "swap"), setter(db, "swap")), 8, nil, echoes)
+        local help = note(frame, SIDE, "SWAP_HELP")
+        column:Add(help, 8, help.Fit, echoes)
+    end
+
+    if key == "threat" then
+        local help = note(frame, SIDE, "THREAT_HELP")
+        column:Add(help, 14, help.Fit)
+    end
+
     if key == "trinket" then
         column:Add(heading(frame, "WHEN"), 16)
         column:Add(C.Segments(page, frame, SIDE, { { "always", "WHEN_always" }, { "instance", "WHEN_instance" } },
@@ -607,6 +623,11 @@ local function buildPart(parent, key)
             function(v) ns.RowLayout(key).perLine = v apply() end, 0, MAX_PER_LINE,
             function(v) return v > 0 and tostring(v) or L.AUTO end), 10, nil,
             function() return (key ~= "prep" and key ~= "group") or ns.RowLayout(key).mode ~= "stack" end)
+        local function apart() return ns.RowLayout(key).mode ~= "stack" end
+        column:Add(heading(frame, "GROW"), 14, nil, apart)
+        column:Add(C.Segments(page, frame, SIDE, { { "auto", "AUTO" }, { "right", "GROW_right" }, { "left", "GROW_left" } },
+            function() return ns.RowLayout(key).grow or "auto" end,
+            function(side) ns.SetGrowth(key, side) apply() end), 8, nil, apart)
     end
 
     if key == "prep" then
@@ -779,6 +800,9 @@ local function buildMore(frame)
     local auraHelp = note(left, LEFT, "AURA_HELP")
     a:Add(auraHelp, 8, auraHelp.Fit)
 
+    a:Add(heading(left, "THREAT_WHO"), 24)
+    a:Add(C.Segments(page, left, LEFT, { { "auto", "THREAT_auto" }, { "always", "WHEN_always" } }, getter(db, "threat"), setter(db, "threat")), 8)
+
     local right = CreateFrame("Frame", nil, frame)
     right:SetSize(RIGHT, 400)
     right:SetPoint("TOPLEFT", frame, "TOPLEFT", WIDTH - RIGHT - 28, -52)
@@ -936,9 +960,10 @@ end
 ---------------------------------------------------------------------------
 local MODELS = {
     { key = "essential", on = { tiles = true, seal = true, mana = true } },
-    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, group = true, prep = true, trinket = true } },
+    { key = "balanced", on = { tiles = true, seal = true, mana = true, main = true, castbar = true, threat = true, group = true, prep = true,
+        trinket = true } },
     { key = "full", on = { buffs = true, tiles = true, seal = true, mana = true, swing = true, main = true, util = true,
-        items = true, castbar = true, group = true, prep = true, trinket = true } },
+        items = true, castbar = true, threat = true, group = true, prep = true, trinket = true } },
 }
 
 local function currentModel()

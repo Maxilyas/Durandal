@@ -513,6 +513,24 @@ function PreviewMixin:DrawCast(part, width, height)
     part.text:SetTextColor(on and 1 or 0.62, on and 1 or 0.62, on and 1 or 0.62)
 end
 
+function PreviewMixin:DrawThreat(part, height)
+    local view = self.view
+    local on = view.state == "combat" and not view.calm
+    if not part.edge then
+        local back = part:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0.05, 0.055, 0.07, 0.88)
+        part.edge = UI.Border(part, 0, 0, 0, 1)
+        part.text = UI.Text(part, 10)
+        part.text:SetPoint("CENTER", part, "CENTER", 0, 0)
+        part.text:SetWordWrap(false)
+    end
+    UI.SetFont(part.text, math.max(8, math.floor(height * 0.75)))
+    if on then part.edge:SetColor(1, 0.36, 0.30) else part.edge:SetColor(0, 0, 0) end
+    part.text:SetText(on and L.THREAT_LOST_OTHER or L.PART_threat)
+    if on then part.text:SetTextColor(1, 0.36, 0.30) else part.text:SetTextColor(0.62, 0.62, 0.62) end
+end
+
 ---------------------------------------------------------------------------
 -- Zoom. The point of the HUD under the cursor is kept for the next drawing;
 -- Center() forgets it: the zoom is then on the selected part.
@@ -689,6 +707,14 @@ function PreviewMixin:Draw(view)
         finish(part)
     end
 
+    -- Above it: the aggro. For a tank, or whoever asked for it.
+    if wanted("threat") and ns.modules.threat.For() then
+        local part, height = self:Part("threat"), sizes.threat
+        self:DrawThreat(part, height)
+        self:Put(part, -width / 2, height + 5 + (wanted("castbar") and sizes.castbar + 4 or 0), width, height)
+        finish(part)
+    end
+
     -- The stack, as in Layout.lua.
     local y, manaY = 0, nil
     local detached = {}
@@ -821,6 +847,8 @@ function PreviewMixin:Draw(view)
             columns, lines = math.max(columns, one.column + 1), math.max(lines, one.line + 1)
         end
         local w, h = columns * step - 4, lines * step - 4
+        local toLeft = layout.mode ~= "stack" and layout.grow == "left"
+        if toLeft then for _, one in ipairs(block) do one.column = columns - 1 - one.column end end
         local function putBlock(px, py)
             for _, key in ipairs({ "prep", "trinket" }) do
                 local part, left, right, top, bottom = self:Part(key), nil, nil, nil, nil
@@ -846,7 +874,7 @@ function PreviewMixin:Draw(view)
             -- The trinket may stand between two others.
             self:Part("trinket"):SetFrameLevel(self:Part("prep"):GetFrameLevel() + 6)
             if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
-                apart[#apart + 1] = { x = layout.x, y = layout.y, w = w, h = h, place = putBlock }
+                apart[#apart + 1] = { x = layout.x - (toLeft and w or 0), y = layout.y, w = w, h = h, place = putBlock }
             else
                 putBlock(-width / 2 - 8 - w, -(manaY or 0) - sizes.mana / 2 + size / 2)
             end
@@ -857,14 +885,14 @@ function PreviewMixin:Draw(view)
     -- two allies.
     if wanted("group") then
         local part, size, layout = self:Part("group"), sizes.group, ns.RowLayout("group")
-        local resting = view.state ~= "combat" or view.calm
+        local resting = view.state ~= "combat" or view.calm or db.groupCombat
         local row = layout.mode == "row"
         -- The names only while it is being set: they would make the whole smaller.
         local names = db.groupNames and not row and view.selected == "group"
         local examples, icons = ns.modules.group.Examples(), {}
         part.names = part.names or {}
         for _, text in ipairs(part.names) do text:Hide() end
-        for _, key in ipairs({ "aura", "fury", "player", "party1", "party2" }) do
+        for _, key in ipairs({ "aura", "fury", "oath", "player", "party1", "party2" }) do
             local line = examples[key]
             if line then
                 local b = nextIcon(self, part)
@@ -882,7 +910,7 @@ function PreviewMixin:Draw(view)
                     end
                     text:ClearAllPoints()
                     text:SetPoint("LEFT", b, "RIGHT", 5, 0)
-                    text:SetWidth(70)
+                    text:SetWidth(84)
                     UI.SetFont(text, math.max(9, math.floor(size * 0.5)))
                     text:SetText(line.text or ns.SpellName(line.choice.spell) or "")
                     text:SetAlpha(resting and 1 or 0.45)
@@ -893,18 +921,21 @@ function PreviewMixin:Draw(view)
         if #icons > 0 then
             local perLine = layout.mode ~= "stack" and perLineOf(layout) or 0
             if perLine == 0 then perLine = #icons end
-            local columns, lines, reach = 0, 0, names and 78 or 0
+            local reach = names and 92 or 0
+            local most, others = math.min(perLine, #icons), math.ceil(#icons / perLine)
+            local columns, lines = row and most or others, row and others or most
+            local toLeft = layout.mode ~= "stack" and layout.grow == "left"
             for i, b in ipairs(icons) do
                 local along, across = (i - 1) % perLine, math.floor((i - 1) / perLine)
                 local column, line = across, along
                 if row then column, line = along, across end
-                columns, lines = math.max(columns, column + 1), math.max(lines, line + 1)
+                if toLeft then column = columns - 1 - column end
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", part, "TOPLEFT", column * (size + 3 + reach), -line * (size + 3))
             end
             local w, h = columns * (size + 3 + reach) - 3, lines * (size + 3) - 3
             if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
-                apart[#apart + 1] = { x = layout.x, y = layout.y, w = w, h = h, place = function(px, py)
+                apart[#apart + 1] = { x = layout.x - (toLeft and w or 0), y = layout.y, w = w, h = h, place = function(px, py)
                     self:Put(part, px, py, w, h)
                     finish(part)
                 end }
@@ -924,9 +955,10 @@ function PreviewMixin:Draw(view)
         if #d.items > 0 then
             local perLine = perLineOf(d.layout)
             w, h = UI.Grid(part, self:Icons(part, d.items, size), size, GAP_ICON, perLine > 0 and perLine or #d.items,
-                d.layout.mode == "column")
+                d.layout.mode == "column", d.layout.grow)
         end
         local x, top = d.layout.x, d.layout.y
+        if type(x) == "number" and d.layout.grow == "left" then x = x - w end       -- its right edge is the one saved
         if type(x) ~= "number" or type(top) ~= "number" then
             -- Never moved: beside the HUD, as in Icons.lua.
             local half = width / 2 + 16

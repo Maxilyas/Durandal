@@ -289,7 +289,7 @@ end
 
 -- Native aura container mock --------------------------------------------
 local auraButtonMethods = { SetIcon = true, SetDurationCooldown = true, SetDurationText = true, SetApplicationCount = true,
-    SetDurationBar = true }
+    SetDurationBar = true, SetApplicationBar = true, AddDispelTypeTexture = true }
 local function newAuraButton(box)
     local b = newWidget("AuraButton", box)
     for name in pairs(auraButtonMethods) do
@@ -297,12 +297,19 @@ local function newAuraButton(box)
             if forbidden(self) then forbid(name) end
             assert(type(obj) == "table" and obj.__kind, name .. ": needs a script object")
             if name == "SetDurationText" and options ~= nil then assert(type(options) == "table") end
+            if name == "SetApplicationBar" then
+                assert(obj.__kind == "StatusBar" and type(options.maxApplications) == "number", "SetApplicationBar options")
+                self.__applicationBar = { obj, options.minApplications or 0 }
+            elseif name == "AddDispelTypeTexture" then
+                assert(obj.__kind == "Texture" and options.style ~= nil, "AddDispelTypeTexture options")
+            end
             M.log[#M.log + 1] = "aura." .. name
         end
     end
     return b
 end
 local function validateFilters(c)
+    if c == nil then return end
     assert(type(c) == "table" and type(c.includeSpellIDs) == "table")
     for id, flag in pairs(c.includeSpellIDs) do assert(type(id) == "number" and flag == true, "includeSpellIDs must be a map id -> true") end
 end
@@ -312,7 +319,7 @@ local function newAuraContainer(parent)
     function box:AddAuraSlot(key, filter, options)
         assert(not M.combat, "AddAuraSlot in combat")
         assert(type(key) == "string" and key ~= "" and not self.slots[key])
-        assert(filter == "HELPFUL|PLAYER" or filter == "HARMFUL|PLAYER", "filter " .. tostring(filter))
+        assert(filter == "HELPFUL|PLAYER" or filter == "HARMFUL|PLAYER" or filter == "HARMFUL|RAID", "filter " .. tostring(filter))
         validateFilters(options.candidateFilters)
         assert(options.sortMethod ~= nil)
         local button = newAuraButton(self)
@@ -336,7 +343,7 @@ local function newAuraContainer(parent)
     function box:SetAuraGroupEnabled(key, enabled) assert(self.groups[key]) assert(type(enabled) == "boolean") end
     function box:SetAuraGroupLayout(key, layout) assert(self.groups[key] and type(layout) == "table") end
     function box:SetAuraGroupCandidateFilters(key, c) assert(self.groups[key]) validateFilters(c) end
-    function box:SetUnit(unit) assert(unit == "player" or unit == "target") self.unit = unit end
+    function box:SetUnit(unit) assert(unit == "player" or unit == "target" or unit:match("^party[1-4]$")) self.unit = unit end
     function box:SetEnabled(e) self.enabled = e end
     function box:UpdateAllAuras() M.log[#M.log + 1] = "aura.UpdateAllAuras" end
     return box
@@ -387,17 +394,22 @@ function impl:SetAttribute(name, value)
     if #M.blocked == before then self.__attributes = self.__attributes or {} self.__attributes[name] = value end
 end
 function RegisterStateDriver(frame, state, rule)
-    assert(state == "visibility" and rule == "[combat] hide; show")
+    assert(state == "visibility" and (rule == "[combat] hide; show" or rule == "[combat] show; hide"))
     M.drivers[#M.drivers + 1] = frame
+    frame.__rule = rule
+    if rule == "[combat] show; hide" then frame.__shown = M.combat end
 end
 -- A real click on one: the item is used, then the weapon is chosen.
 function M.secureClick(button, which)
     local up = button
     while up do if not up.__shown then return false end up = up.__parent end
     local a = button.__attributes or {}
-    if (which or "LeftButton") == "LeftButton" and M.onUse then
-        if a.type1 == "item" then M.onUse("item", tonumber(a.item:match("^item:(%d+)$")), a["target-slot"])
-        elseif a.type1 == "spell" then M.onUse("spell", a.spell, a.unit) end
+    -- "spell1" is for the left button only, "spell" for all of them.
+    local n = which == "RightButton" and "2" or "1"
+    local function value(name) if a[name .. n] ~= nil then return a[name .. n] end return a[name] end
+    if M.onUse then
+        if value("type") == "item" then M.onUse("item", tonumber(a.item:match("^item:(%d+)$")), a["target-slot"])
+        elseif value("type") == "spell" then M.onUse("spell", value("spell"), value("unit")) end
     end
     local script = button.__scripts.OnClick              -- registered for both: runs twice
     if script then script(button, which or "LeftButton", true) script(button, which or "LeftButton", false) end
@@ -442,6 +454,7 @@ Enum = {
     DurationTextBindingProperty = { RemainingDuration = 0 },
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
     StatusBarInterpolation = { Immediate = 0 },
+    CustomAuraButtonDispelTypeTextureStyle = { Border = 0, BorderWithIcon = 1, Icon = 2, PreserveAsset = 3, CustomAsset = 4 },
     WeaponSlot = { MainHand = 0, OffHand = 1, Ranged = 2 },
     ItemEnchantType = { None = 0, Permanent = 1, Temporary = 2, Imbue = 3 },
 }
@@ -480,10 +493,29 @@ local function ally(unit) return M.party[tonumber(tostring(unit):match("^party(%
 function UnitClass(unit) local a = ally(unit) if a then return a.class, a.class, 1 end return "Paladin", M.player.class, 2 end
 function UnitName(unit) local a = ally(unit) if a then return S(a.name) end return "Someone" end
 function UnitIsConnected(unit) local a = ally(unit) return not (a and a.offline) end
+CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 } }
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PALADIN = { r = 0.96, g = 0.55, b = 0.73 } }
 function UnitLevel() return M.player.level end
-function UnitExists(unit) return unit == "player" or (unit == "target" and M.target ~= nil) or ally(unit) ~= nil end
-function UnitCanAttack(_, unit) return unit == "target" and M.target ~= nil and M.target.hostile or false end
+-- M.plates = { { player = status, party1 = status, target = is the target }, ... }: name plates of enemies.
+-- M.target.threat = { player = status, party1 = status }
+M.plates = {}
+local function plate(unit) return M.plates[tonumber(tostring(unit):match("^nameplate(%d+)$") or "")] end
+function UnitExists(unit) return unit == "player" or (unit == "target" and M.target ~= nil) or ally(unit) ~= nil or plate(unit) ~= nil end
+function UnitCanAttack(_, unit) return plate(unit) ~= nil or unit == "target" and M.target ~= nil and M.target.hostile or false end
+function UnitThreatSituation(unit, enemy)
+    local threat = enemy == "target" and M.target and M.target.threat or plate(enemy)
+    local value = threat and threat[unit]
+    if M.hideThreat and value then return M.secret(value) end
+    return value
+end
+function UnitIsUnit(a, b)
+    local same = a == b or (b == "target" and plate(a) and plate(a).target) or false
+    if M.instance then return M.secret(same) end
+    return same
+end
+function UnitGroupRolesAssigned(unit) local a = ally(unit) return a and a.role or "NONE" end
+function IsInRaid() return false end
+function UnitAttackSpeed() return S(M.player.speed or 2.4) end
 function UnitIsDeadOrGhost(unit) local a = ally(unit) if a then return a.dead or false end return M.player.dead or false end
 function UnitGUID(unit)
     if unit == "target" and M.target then
@@ -788,7 +820,7 @@ function M.advance(seconds, step)
 end
 function M.setCombat(on)
     M.combat = on
-    for _, frame in ipairs(M.drivers) do frame.__shown = not on end
+    for _, frame in ipairs(M.drivers) do frame.__shown = (frame.__rule == "[combat] show; hide") == on end
     M.fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 end
 function M.cast(id, cooldown)

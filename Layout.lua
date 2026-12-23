@@ -67,11 +67,14 @@ local function rebuild()
     root:SetSize(width, math.max(20, y))
     local castbar, prep, free = ns.modules.castbar, ns.modules.prep, ns.modules.free
     if castbar and castbar.Place then place("castbar", castbar, width) end
+    if ns.modules.threat then place("threat", ns.modules.threat, width) end
     if free and free.Place then place("free", free, width) end
     if prep and prep.Place then
         local mana = ns.modules.mana
         place("prep", prep, width, mana and mana.enabled and mana.frame or root)
         place("group", ns.modules.group, width, mana and mana.enabled and mana.frame or root)
+        place("cleanse", ns.modules.cleanse, width)
+        place("swap", ns.modules.swap, width)
     end
     ns.Fire("VISIBILITY")
     ns.Fire("LAYOUT_DONE")

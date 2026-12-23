@@ -11,8 +11,9 @@
 -- A mark is an icon (UI.Icon) with:
 --   size, below, reach   its size; height of the text under it and width of
 --                        the text beside it, that are clicked too
---   beside               width of what follows, that the list must not hide
---   choice               { value, spell or item } a left click uses
+--   choice               { value, spell or item [, unit] } a left click uses;
+--                        unit: the choice is a person
+--   active               value of the choice that is up now
 --   choices, next        everything there is, and what a right click takes
 --   unit                 who the spell is for (default: the player)
 --   idle                 already active: a left click does nothing
@@ -107,8 +108,20 @@ local function setAction(button, choice, unit, idle)
     button:SetAttribute("unit", choice.spell and unit or nil)
 end
 
+-- Where secure buttons live: placed by coordinates on the screen, shown and
+-- hidden by the game itself. rule: "[combat] hide; show" or the opposite.
+local function newHolder(rule)
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetSize(1, 1)
+    frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+    ns.Method(frame, "SetFrameStrata", ns.Method(ns.root, "GetFrameStrata"))
+    return frame, function() return RegisterStateDriver ~= nil and (pcall(RegisterStateDriver, frame, "visibility", rule)) end
+end
+Click.NewHolder, Click.SecureButton = newHolder, secureButton
+
 -- left, bottom, right, top of a frame in the holder's units.
-local function boxOf(frame)
+local function boxOf(frame, holder)
+    holder = holder or Click.holder
     local scale, own = Num(Call(frame.GetEffectiveScale, frame)), Num(Call(holder.GetEffectiveScale, holder))
     local left, bottom = Num(Call(frame.GetLeft, frame)), Num(Call(frame.GetBottom, frame))
     local right, top = Num(Call(frame.GetRight, frame)), Num(Call(frame.GetTop, frame))
@@ -116,6 +129,7 @@ local function boxOf(frame)
     local k = scale / own
     return { left * k, bottom * k, right * k, top * k }, k
 end
+Click.BoxOf = boxOf
 
 ---------------------------------------------------------------------------
 -- The list under the mouse. It opens on the side where it hides the least,
@@ -141,7 +155,7 @@ local function sideFor(mark, count)
     local at, k = boxOf(mark)
     if not at then return nil end
     local size, gap = mark.size * k, GAP * k
-    local below, reach = (mark.below or 0) * k, ((mark.reach or 0) + (mark.beside or 0)) * k
+    local below, reach = (mark.below or 0) * k, (mark.reach or 0) * k
     local length, x, y = count * size + (count - 1) * gap, (at[1] + at[3]) / 2, (at[2] + at[4]) / 2
     local boxes = {
         up = { x - size / 2, at[4] + gap, x + size / 2, at[4] + gap + length },
@@ -177,6 +191,7 @@ local function choiceButton(i)
     button:SetFrameLevel(list:GetFrameLevel() + 2)
     button.art = UI.Icon(button, 20)
     button.art:SetPoint("CENTER", button, "CENTER", 0, 0)
+    UI.Corners(button.art)
     ns.Method(button.art.cd, "Hide")
     button:HookScript("OnEnter", function(self)
         self.art:SetBorderColor(1, 1, 1, 1)
@@ -184,6 +199,7 @@ local function choiceButton(i)
         if not (mark and GameTooltip) then return end
         GameTooltip:SetOwner(self, (list.side == "up" or list.side == "down") and "ANCHOR_RIGHT" or "ANCHOR_TOP")
         describe(self.choice)
+        if self.choice.unit then GameTooltip:AddLine(tostring(self.choice.value), 1, 1, 1) end
         GameTooltip:AddLine(self.choice.item and L.PREP_TIP_ITEM or mark.unit and mark.unit ~= "player" and L.GROUP_TIP or L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
         GameTooltip:AddLine(L.PREP_TIP_KEEP, 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
@@ -205,6 +221,16 @@ local function choiceButton(i)
     end)
     list.buttons[i] = button
     return button
+end
+
+-- The first letters of a name; a letter with an accent takes two bytes.
+local function short(name)
+    local out = ""
+    for letter in tostring(name):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        out = out .. letter
+        if select(2, out:gsub("[^\128-\191]", "")) >= 4 then break end
+    end
+    return out
 end
 
 function Click.Open(mark)
@@ -240,7 +266,7 @@ function Click.Open(mark)
     for i, choice in ipairs(mark.choices) do
         local button = choiceButton(i)
         if not button then break end
-        setAction(button, choice, mark.unit)
+        setAction(button, choice, choice.unit or mark.unit)
         -- The first one is the closest to the icon.
         local along = (i - 0.5) * size + (i - 1) * gap
         button:SetSize(size, size)
@@ -251,12 +277,18 @@ function Click.Open(mark)
         else button:SetPoint("CENTER", list, "LEFT", pad + along, 0) end
         local art = button.art
         art:SetIconSize(size)
+        UI.CornerSize(art, size)
         local texture = Click.Picture(choice)
-        if not (texture and pcall(art.icon.SetTexture, art.icon, texture)) then
+        art.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local _, class = Call(UnitClass, choice.unit or "player")
+        if choice.unit and UI.ClassIcon(art.icon, ns.Plain(class)) then
+            -- a person: the class, and the first letters of the name
+        elseif not (texture and pcall(art.icon.SetTexture, art.icon, texture)) then
             art.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
         end
         local count = choice.item and Num(Call((C_Item and C_Item.GetItemCount) or GetItemCount, choice.item))
-        art.label:SetText(count and count > 1 and tostring(count) or "")
+        art.label:SetText(count and count > 1 and tostring(count) or choice.unit and short(choice.value) or "")
+        art.check:SetShown(mark.active ~= nil and mark.active == choice.value)
         button.paint = function()
             if mark.choice and choice.value == mark.choice.value then art:SetBorderColor(UI.ThemeAccent()) else art:SetBorderColor(0, 0, 0, 1) end
         end
@@ -277,10 +309,7 @@ end
 local function buttonFor(mark)
     if mark.button ~= nil then return mark.button end
     if not holder then
-        holder = CreateFrame("Frame", nil, UIParent)
-        holder:SetSize(1, 1)
-        holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
-        ns.Method(holder, "SetFrameStrata", ns.Method(ns.root, "GetFrameStrata"))
+        holder, Click.drive = newHolder("[combat] hide; show")
         Click.holder = holder
     end
     local button = secureButton(holder)
@@ -298,9 +327,7 @@ local function buttonFor(mark)
         if mark.hovered then Click.Tooltip(button, mark) end
     end)
     mark.button = button
-    if not Click.driven and RegisterStateDriver then
-        Click.driven = pcall(RegisterStateDriver, holder, "visibility", "[combat] hide; show")
-    end
+    if not Click.driven then Click.driven = Click.drive() end
     return button
 end
 
@@ -318,7 +345,7 @@ local function cover(mark, on)
     button:SetSize(at[3] - at[1] + reach + 2 * k, at[4] - at[2] + below)
     button:ClearAllPoints()
     button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", at[1] - k, at[2] - below)
-    setAction(button, mark.choice, mark.unit, mark.idle)
+    setAction(button, mark.choice, mark.choice.unit or mark.unit, mark.idle)
     button:Show()
 end
 

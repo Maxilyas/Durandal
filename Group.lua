@@ -1,8 +1,10 @@
 -- Durandal: the blessings panel, out of combat (where effects can be read).
--- One line each: the player's aura, Righteous Fury when it is used, the
--- player, then every ally of the group, with the blessing that the player
+-- One line each: the player's aura, Righteous Fury, who has Oath of Light,
+-- the player, then every ally of the group, with the blessing that the player
 -- gave them and the time it has left. A click gives the usual one again; the
 -- mouse over it lists the others.
+--   gold edge   active          red     missing
+--   amber edge  about to end    grey    off, and not expected
 local _, ns = ...
 
 local UI = ns.UI
@@ -15,7 +17,7 @@ ns.modules.group = group
 
 local GAP, LOW = 3, 300                        -- LOW: seconds left worth renewing
 local UNITS = { "player", "party1", "party2", "party3", "party4" }       -- in a raid: the player's own subgroup
-local LINES = { "aura", "fury", "player", "party1", "party2", "party3", "party4" }
+local LINES = { "aura", "fury", "oath", "player", "party1", "party2", "party3", "party4" }
 local marks = {}                               -- [line]
 group.marks = marks
 local update
@@ -92,19 +94,50 @@ local function auraLine(effects)
     return { choice = choice, next = following, choices = list, left = left, active = key,
         idle = key ~= nil and key == choice.value }           -- casting it again could take it off
 end
+-- Always there once known: lit when it is up, red when it is expected (a tank,
+-- or whoever uses it), grey otherwise.
 local function furyLine(effects)
-    if not ns.FuryWanted() then return nil end
-    local list = known({ "righteousFury" })
-    return { choice = list[1], choices = list, left = effects.righteousFury, active = effects.righteousFury and "righteousFury" }
-end
-local function allyLine(unit)
-    if Bool(Call(UnitExists, unit)) ~= true then return nil end
-    local list = known(ns.BLESSINGS)
+    local list = ns.db.fury ~= "never" and known({ "righteousFury" }) or {}
     if #list == 0 then return nil end
-    local effects = ns.MyEffects(unit)
-    if not effects then return nil end
+    local left = effects.righteousFury
+    return { choice = list[1], choices = list, left = left, active = left and "righteousFury", off = not left and not ns.FuryWanted() }
+end
+
+-- Oath of Light: one person at a time has it, the player included. The
+-- choices are people: the last one given it, else a tank, else the player.
+local oathWish
+local function keyOf(unit) return (nameOf(unit)) or unit end
+local function oathLine(effects)
+    local id = ns.db.oath and ns.KnownSpell("oathOfLight")
+    if not id then return nil end
+    local list, on, left = {}, nil, nil
+    for _, unit in ipairs(UNITS) do
+        if effects[unit] then
+            local choice = { value = keyOf(unit), spell = id, unit = unit }
+            list[#list + 1] = choice
+            if effects[unit].oathOfLight then on, left = choice, effects[unit].oathOfLight end
+        end
+    end
+    if #list == 0 then return nil end
+    if on and seen.oath ~= on.value then oathWish = on.value end
+    seen.oath = on and on.value or nil
+    local wanted, there = oathWish, false
+    for _, choice in ipairs(list) do there = there or choice.value == wanted end
+    if not there then
+        wanted = keyOf("player")
+        for _, choice in ipairs(list) do
+            if ns.Plain(Call(UnitGroupRolesAssigned, choice.unit)) == "TANK" then wanted = choice.value break end
+        end
+    end
+    local choice, following = pick(list, wanted)
+    return { choice = choice, next = following, choices = list, left = left, active = on and on.value, who = (on or choice).unit }
+end
+
+local function allyLine(unit, effects)
+    local list = known(ns.BLESSINGS)
+    if #list == 0 or not effects then return nil end
     local key, left = active(effects, ns.BLESSINGS)
-    local name = nameOf(unit) or unit
+    local name = keyOf(unit)
     if key and seen[unit] ~= name .. key then remember(unit, key) end
     seen[unit] = key and name .. key or nil
     local choice, following = pick(list, usual(unit))
@@ -113,8 +146,7 @@ local function allyLine(unit)
         local reach = Call(C_Spell.IsSpellInRange, choice.spell, unit)
         away = not ns.IsSecret(reach) and reach == false
     end
-    return { choice = choice, next = following, choices = list, left = left, active = key, unit = unit, away = away,
-        oath = unit ~= "player" and ns.KnownSpell("oathOfLight") and { left = effects.oathOfLight } or nil }
+    return { choice = choice, next = following, choices = list, left = left, active = key, unit = unit, who = unit, away = away }
 end
 
 ---------------------------------------------------------------------------
@@ -122,54 +154,83 @@ end
 ---------------------------------------------------------------------------
 local function paintEdge(mark)
     if mark.hovered then mark:SetBorderColor(1, 1, 1, 1)
-    elseif mark.state == "missing" then mark:SetBorderColor(1, 0.2, 0.18, 1)
-    elseif mark.state == "low" then mark:SetBorderColor(1, 0.75, 0.2, 1)
+    elseif mark.state == "missing" then mark:SetBorderColor(1, 0.16, 0.14, 1)
+    elseif mark.state == "low" then mark:SetBorderColor(1, 0.62, 0.1, 1)
+    elseif mark.state == "on" then mark:SetBorderColor(UI.ThemeAccent())
     else mark:SetBorderColor(0, 0, 0, 1) end
 end
-local function lines(mark)
-    if mark.line == "aura" then
-        GameTooltip:AddLine(mark.idle and L.AURA_TIP_ON or L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
-    elseif mark.unit and mark.unit ~= "player" then
-        GameTooltip:AddLine(L.GROUP_TIP, 0.6, 1, 0.75, true)
-    else
-        GameTooltip:AddLine(L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
-    end
-    if mark.next then GameTooltip:AddLine(string.format(L.PREP_TIP_NEXT, Click.NameOf(mark.next)), 0.7, 0.7, 0.7, true) end
-end
-
-local NAME_WIDTH = 78
 local function classColor(unit)
     local class = unit and classOf(unit)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     if c then return c.r, c.g, c.b end
     return 0.92, 0.92, 0.94
 end
+local function lines(mark)
+    if mark.who then
+        local _, raw = nameOf(mark.who)
+        if ns.Present(raw) then pcall(GameTooltip.AddLine, GameTooltip, raw, classColor(mark.who)) end
+    end
+    if mark.state == "missing" then GameTooltip:AddLine(L.GROUP_MISSING, 1, 0.3, 0.26)
+    elseif mark.state == "off" then GameTooltip:AddLine(L.GROUP_OFF, 0.7, 0.7, 0.7)
+    else GameTooltip:AddLine(L.GROUP_ON, 1, 0.84, 0.36) end
+    if mark.line == "oath" then
+        GameTooltip:AddLine(L.OATH_TIP, 0.6, 1, 0.75, true)
+    elseif mark.line == "aura" then
+        GameTooltip:AddLine(mark.idle and L.AURA_TIP_ON or L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
+    elseif mark.unit and mark.unit ~= "player" then
+        GameTooltip:AddLine(L.GROUP_TIP, 0.6, 1, 0.75, true)
+    else
+        GameTooltip:AddLine(L.PREP_TIP_SPELL, 0.6, 1, 0.75, true)
+    end
+    if mark.next and mark.line ~= "oath" then GameTooltip:AddLine(string.format(L.PREP_TIP_NEXT, Click.NameOf(mark.next)), 0.7, 0.7, 0.7, true) end
+end
 
+local NAME_WIDTH = 92
+local NAME_CELL, NAME_BELOW = 48, 12             -- as a row, the names are under the icons
 local function timeText(left)
     if left == nil or left == true then return "" end
     if left >= 60 then return math.floor(left / 60 + 0.5) .. "m" end
     return math.floor(left) .. "s"
 end
 
+-- Who a line is about, or which effect. Also used by the cells of a fight.
+local function writeName(text, key, line, state)
+    local name
+    if line.who then
+        local _, raw = nameOf(line.who)
+        name = raw
+        text:SetTextColor(classColor(line.who))
+    else
+        name = ns.SpellName(ns.KnownSpell(line.active or line.choice.value))
+        if state == "missing" then text:SetTextColor(1, 0.4, 0.36)
+        elseif state == "off" then text:SetTextColor(0.6, 0.6, 0.62)
+        else text:SetTextColor(0.92, 0.92, 0.94) end
+    end
+    if line.text then text:SetText(line.text)
+    elseif ns.Present(name) and key == "oath" and ns.RowLayout("group").mode ~= "row" then
+        pcall(text.SetFormattedText, text, L.OATH_ON, name)       -- the same name has a line of its own below
+    elseif ns.Present(name) then pcall(text.SetText, text, name)
+    else text:SetText("") end
+end
+
 local function paint(mark, line)
     mark.choice, mark.choices, mark.next, mark.unit, mark.idle = line.choice, line.choices, line.next, line.unit, line.idle
-    mark.state = not line.active and "missing" or (line.left ~= true and line.left and line.left < LOW and "low") or "on"
-    local shown = line.active and { spell = ns.KnownSpell(line.active) } or line.choice
+    mark.active, mark.who = line.active, line.who
+    mark.state = line.off and "off" or not line.active and "missing" or (line.left ~= true and line.left and line.left < LOW and "low") or "on"
+    local missing = mark.state == "missing"
+    -- What is up, or what a click would give. For Oath of Light, active is a person.
+    local shown = line.active and ns.SPELLS[line.active] and { spell = ns.KnownSpell(line.active) } or line.choice
     local texture = Click.Picture(shown)
     if not (texture and pcall(mark.icon.SetTexture, mark.icon, texture)) then mark.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
-    ns.Method(mark.icon, "SetDesaturated", mark.state == "missing")
-    if mark.state == "missing" then mark.icon:SetVertexColor(1, 0.55, 0.52) else mark.icon:SetVertexColor(1, 1, 1) end
-    mark.label:SetText(mark.state == "missing" and "" or timeText(line.left))
-    local name
-    if line.unit then
-        local _, raw = nameOf(line.unit)
-        name = raw
-        mark.name:SetTextColor(classColor(line.unit))
-    else
-        name = ns.SpellName(shown and shown.spell)
-        mark.name:SetTextColor(0.92, 0.92, 0.94)
-    end
-    if ns.Present(name) then pcall(mark.name.SetText, mark.name, name) else mark.name:SetText(line.text or "") end
+    ns.Method(mark.icon, "SetDesaturated", missing or mark.state == "off")
+    if mark.state == "off" then mark.icon:SetVertexColor(0.45, 0.45, 0.48) else mark.icon:SetVertexColor(1, 1, 1) end
+    mark.wash:SetShown(missing)
+    -- An aura has no time left to show that it is up.
+    mark.check:SetShown(line.active ~= nil and line.left == true)
+    mark.label:SetText(line.active and timeText(line.left) or "")
+    if mark.state == "low" then mark.label:SetTextColor(1, 0.7, 0.25) else mark.label:SetTextColor(1, 1, 1) end
+    mark.badge:SetShown(line.who ~= nil and ns.db.groupClass and UI.ClassIcon(mark.badge.icon, line.class or classOf(line.who)))
+    writeName(mark.name, mark.line, line, mark.state)
     mark:SetAlpha(line.away and 0.4 or 1)
     paintEdge(mark)
 end
@@ -179,56 +240,22 @@ local function examples()
     local out = {}
     local auras, blessings = known(ns.PALADIN_AURAS), known(ns.BLESSINGS)
     if auras[1] then out.aura = { choice = auras[1], left = true, active = auras[1].value } end
-    if ns.FuryWanted() then out.fury = { choice = known({ "righteousFury" })[1], left = 1500, active = "righteousFury" } end
+    if ns.db.fury ~= "never" and ns.KnownSpell("righteousFury") then
+        out.fury = { choice = known({ "righteousFury" })[1], left = 1500, active = "righteousFury" }
+    end
+    if ns.db.oath and ns.KnownSpell("oathOfLight") then
+        out.oath = { choice = { value = "party1", spell = ns.KnownSpell("oathOfLight") }, left = 2400, active = "party1", who = "party1",
+            text = string.format(L.OATH_ON, L.GROUP_ALLY .. " 1"), class = "WARRIOR" }
+    end
+    local CLASSES = { "PALADIN", "WARRIOR", "HUNTER", "MAGE", "PRIEST" }
     for i, unit in ipairs(UNITS) do
         local one = blessings[(i - 1) % math.max(1, #blessings) + 1]
-        if one then out[unit] = { choice = one, left = 3000 - i * 400, active = one.value, text = i == 1 and L.GROUP_ME or L.GROUP_ALLY .. " " .. i - 1,
-            oath = i > 1 and ns.KnownSpell("oathOfLight") and { left = i == 2 or nil } or nil } end
+        if one then out[unit] = { choice = one, left = 3000 - i * 400, active = i ~= 3 and one.value or nil, who = unit, class = CLASSES[i],
+            text = i == 1 and L.GROUP_ME or L.GROUP_ALLY .. " " .. i - 1 } end
     end
     return out
 end
 group.Examples = examples
-
--- Oath of Light: one ally at a time can have it. A small icon at the end of
--- each ally's line: in colour on the one who has it, amber on all of them
--- when nobody does.
-local OATH = 0.72                              -- of the size of the others
-local oaths = {}                               -- [unit]
-group.oaths = oaths
-local function oathEdge(mark)
-    if mark.hovered then mark:SetBorderColor(1, 1, 1, 1)
-    elseif mark.state == "missing" or mark.state == "low" then mark:SetBorderColor(1, 0.75, 0.2, 1)
-    else mark:SetBorderColor(0, 0, 0, 1) end
-end
-local function oathLines() GameTooltip:AddLine(L.OATH_TIP, 0.6, 1, 0.75, true) end
-local function paintOaths(wanted, names, row)
-    local someone = false
-    for _, line in pairs(wanted) do if line.oath and line.oath.left then someone = true end end
-    for unit, mark in pairs(oaths) do
-        local line = wanted[unit]
-        if line and line.oath then
-            local host = marks[unit]
-            mark.size = math.floor(host.size * OATH + 0.5)
-            mark:SetIconSize(mark.size)
-            mark.unit = unit
-            mark.choice = { value = "oathOfLight", spell = ns.KnownSpell("oathOfLight") }
-            mark.state = not someone and "missing" or line.oath.left and line.oath.left ~= true and line.oath.left < LOW and "low" or "on"
-            local texture = Click.Picture(mark.choice)
-            if texture then pcall(mark.icon.SetTexture, mark.icon, texture) end
-            ns.Method(mark.icon, "SetDesaturated", not line.oath.left)
-            if line.oath.left then mark.icon:SetVertexColor(1, 1, 1) else mark.icon:SetVertexColor(0.45, 0.45, 0.48) end
-            mark:SetAlpha(line.away and 0.4 or 1)
-            mark:ClearAllPoints()
-            if row then mark:SetPoint("TOP", host, "BOTTOM", 0, -2)
-            else mark:SetPoint("LEFT", host, "RIGHT", names and NAME_WIDTH or GAP, 0) end
-            oathEdge(mark)
-            mark:Show()
-        else
-            mark:Hide()
-            mark.choice, mark.hovered = nil, nil
-        end
-    end
-end
 
 function update()
     local f = group.frame
@@ -239,44 +266,67 @@ function update()
     if group.enabled and moving then
         wanted = examples()
     elseif group.enabled and not ns.state.combat and not Bool(Call(UnitIsDeadOrGhost, "player")) then
-        local mine = ns.MyEffects("player")
-        if mine then
+        local effects = {}
+        for _, unit in ipairs(UNITS) do
+            if Bool(Call(UnitExists, unit)) == true then effects[unit] = ns.MyEffects(unit) end
+        end
+        if effects.player then
             ns.WatchFury()
-            wanted.aura, wanted.fury = auraLine(mine), furyLine(mine)
-            for _, unit in ipairs(UNITS) do wanted[unit] = allyLine(unit) end
+            wanted.aura, wanted.fury, wanted.oath = auraLine(effects.player), furyLine(effects.player), oathLine(effects)
+            for _, unit in ipairs(UNITS) do wanted[unit] = allyLine(unit, effects[unit]) end
         end
     end
     local layout, size = ns.RowLayout("group"), ns.db.sizes.group
     local row = layout.mode == "row"
     local perLine = group.detached and tonumber(layout.perLine) or 0
-    local names = ns.db.groupNames and not row
-    -- Room for Oath of Light: beside the names, or under the icons of a row.
-    local oath = ns.KnownSpell("oathOfLight") and math.floor(size * OATH + 0.5) + GAP or 0
-    local stepX, stepY = size + GAP + (names and NAME_WIDTH or 0) + (row and 0 or oath), size + GAP + (row and oath or 0)
-    local count, columns, rows = 0, 0, 0
+    -- The names: beside the icons, or under those of a row.
+    local names = ns.db.groupNames
+    local beside, below = names and not row and NAME_WIDTH or 0, names and row and NAME_BELOW or 0
+    local stepX, stepY = size + GAP + beside, size + GAP + below
+    if below > 0 then stepX = math.max(stepX, NAME_CELL + GAP) end
+    local shift = below > 0 and (stepX - GAP - size) / 2 or 0
+    local count, columns, rows, at = 0, 0, 0, {}
     for _, key in ipairs(LINES) do
         local mark, line = marks[key], wanted[key]
         if line then
-            mark.size, mark.reach = size, names and NAME_WIDTH or 0
-            mark.beside = line.oath and not row and oath or 0
+            mark.size, mark.reach, mark.below = size, beside, below
             mark:SetIconSize(size)
             paint(mark, line)
             mark.name:SetShown(names)
-            UI.SetFont(mark.name, math.max(9, math.floor(size * 0.5)))
+            UI.SetFont(mark.name, below > 0 and 9 or math.max(9, math.floor(size * 0.5)))
+            mark.name:ClearAllPoints()
+            if below > 0 then mark.name:SetPoint("TOP", mark, "BOTTOM", 0, -1) else mark.name:SetPoint("LEFT", mark, "RIGHT", 5, 0) end
+            mark.name:SetWidth(below > 0 and NAME_CELL or NAME_WIDTH - 8)
+            mark.name:SetJustifyH(below > 0 and "CENTER" or "LEFT")
+            UI.CornerSize(mark, size)
             local along, across = count, 0
             if perLine > 0 then along, across = count % perLine, math.floor(count / perLine) end
             local column, line_ = across, along
             if row then column, line_ = along, across end
             columns, rows, count = math.max(columns, column + 1), math.max(rows, line_ + 1), count + 1
-            mark:ClearAllPoints()
-            mark:SetPoint("TOPLEFT", f, "TOPLEFT", column * stepX, -line_ * stepY)
+            at[#at + 1] = { mark = mark, column = column, line = line_ }
             mark:Show()
         else
             mark:Hide()
             mark.choice, mark.choices, mark.next, mark.hovered = nil, nil, nil, nil
         end
     end
-    paintOaths(wanted, names, row)
+    local toLeft = group.detached and ns.GrowsLeft("group") or false
+    -- For the cells that take this place in a fight (Cleanse.lua).
+    group.grid = { size = size, stepX = stepX, stepY = stepY, shift = shift, below = below, beside = beside, row = row, perLine = perLine, toLeft = toLeft }
+    -- What a fight keeps (Cleanse.lua): the lines as they were, and their places.
+    local keep = not moving and wanted.player ~= nil and {} or nil
+    local shape = table.concat({ size, stepX, stepY, shift, columns, tostring(toLeft) }, " ")
+    for _, one in ipairs(at) do
+        local column = toLeft and columns - 1 - one.column or one.column
+        if keep then
+            local line = wanted[one.mark.line]
+            keep[one.mark.line] = { line = line, state = one.mark.state, x = column * stepX + shift, y = -one.line * stepY }
+            shape = shape .. " " .. one.mark.line
+        end
+        one.mark:ClearAllPoints()
+        one.mark:SetPoint("TOPLEFT", f, "TOPLEFT", column * stepX + shift, -one.line * stepY)
+    end
     group.inBlock = count
     f:SetSize(math.max(1, columns) * stepX - GAP, math.max(1, rows) * stepY - GAP)
     -- Readable at rest, and gone with the rest of the HUD.
@@ -284,8 +334,15 @@ function update()
     f:SetAlpha(alpha > 0 and math.max(0.85, alpha) or 0)
     group.wanted = wanted
     Click.CoverAll()
+    if keep then
+        local same = shape == group.shape
+        group.last, group.shape = keep, shape
+        ns.modules.cleanse:Follow(same)
+    end
 end
 group.Update = function() update() end
+group.UNITS, group.GAP, group.NAME_CELL, group.NAME_WIDTH = UNITS, GAP, NAME_CELL, NAME_WIDTH
+group.ClassOf, group.ClassColor, group.WriteName, group.LINES = classOf, classColor, writeName, LINES
 
 ns.Listen("INIT", function()
     local f = CreateFrame("Frame", nil, ns.root)
@@ -296,10 +353,8 @@ ns.Listen("INIT", function()
         local mark = UI.Icon(f, ns.db.sizes.group)
         ns.Method(mark.cd, "Hide")
         mark.name = UI.Text(mark.over, 11)
-        mark.name:SetPoint("LEFT", mark, "RIGHT", 5, 0)
-        mark.name:SetWidth(NAME_WIDTH - 8)
-        mark.name:SetJustifyH("LEFT")
         mark.name:SetWordWrap(false)
+        UI.Corners(mark)
         mark:Hide()
         mark.line, mark.kind = key, key
         mark.PaintEdge, mark.Lines, mark.Refresh = paintEdge, lines, group.Update
@@ -307,23 +362,14 @@ ns.Listen("INIT", function()
             if key == "aura" then
                 if type(ns.db.prepMemory) ~= "table" then ns.db.prepMemory = {} end
                 ns.db.prepMemory.aura = value
+            elseif key == "oath" then
+                oathWish = value
             elseif key ~= "fury" then
                 remember(key, value)
             end
         end
         marks[key] = mark
         Click.Register(mark)
-    end
-    for _, unit in ipairs(UNITS) do
-        if unit ~= "player" then
-            local mark = UI.Icon(f, 16)
-            ns.Method(mark.cd, "Hide")
-            mark:Hide()
-            mark.PaintEdge, mark.Lines, mark.Refresh = oathEdge, oathLines, group.Update
-            mark.Remember = function() end
-            oaths[unit] = mark
-            Click.Register(mark)
-        end
     end
     ns.On("GROUP_ROSTER_UPDATE", update)
     for _, unit in ipairs(UNITS) do
@@ -344,7 +390,7 @@ function group:Place(_, anchor)
     local f = self.frame
     f:ClearAllPoints()
     if self.detached and type(layout.x) == "number" and type(layout.y) == "number" then
-        f:SetPoint("TOPLEFT", ns.root, "TOP", layout.x, layout.y)
+        f:SetPoint(ns.GrowsLeft("group") and "TOPRIGHT" or "TOPLEFT", ns.root, "TOP", layout.x, layout.y)
     else
         f:SetPoint("TOPLEFT", anchor or ns.root, "RIGHT", 8, size / 2)
     end

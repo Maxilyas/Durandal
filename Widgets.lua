@@ -587,6 +587,52 @@ function UI.Icon(parent, size)
 end
 
 ---------------------------------------------------------------------------
+-- An icon's corners: who it is about (class), and a green tick for what is
+-- active. wash: a red veil over the picture, for what is missing.
+---------------------------------------------------------------------------
+-- The picture of a class on a texture. False when there is none.
+function UI.ClassIcon(texture, class)
+    if type(class) ~= "string" then return false end
+    local atlas = "classicon-" .. class:lower()
+    if C_Texture and C_Texture.GetAtlasInfo and ns.Present(ns.Call(C_Texture.GetAtlasInfo, atlas))
+        and pcall(texture.SetAtlas, texture, atlas) then return true end
+    local at = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+    if not at then return false end
+    texture:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+    texture:SetTexCoord(at[1], at[2], at[3], at[4])
+    return true
+end
+
+function UI.Corners(icon)
+    local wash = icon:CreateTexture(nil, "ARTWORK", nil, 3)
+    wash:SetPoint("TOPLEFT", 1, -1)
+    wash:SetPoint("BOTTOMRIGHT", -1, 1)
+    wash:SetColorTexture(1, 0.06, 0.04, 0.5)
+    wash:Hide()
+    icon.wash = wash
+    local badge = CreateFrame("Frame", nil, icon.over)
+    badge:SetPoint("CENTER", icon, "TOPLEFT", 2, -2)
+    local back = badge:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0, 0, 0, 1)
+    badge.icon = badge:CreateTexture(nil, "ARTWORK")
+    badge.icon:SetPoint("TOPLEFT", 1, -1)
+    badge.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    badge:Hide()
+    icon.badge = badge
+    local check = icon.over:CreateTexture(nil, "OVERLAY", nil, 7)
+    check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    check:SetPoint("CENTER", icon, "BOTTOMRIGHT", -4, 5)
+    check:Hide()
+    icon.check = check
+end
+function UI.CornerSize(icon, size)
+    local small = math.max(9, math.floor(size * 0.48 + 0.5))
+    icon.badge:SetSize(small, small)
+    icon.check:SetSize(small + 2, small + 2)
+end
+
+---------------------------------------------------------------------------
 -- Layout helper: centre a list of frames on one or more lines.
 -- Returns the total height used.
 ---------------------------------------------------------------------------
@@ -615,19 +661,22 @@ end
 -- Layout helper: a grid of frames from the row's top-left corner.
 -- perLine icons per line (left to right, lines top to bottom, each line
 -- centred), or with `vertical` per column (top to bottom, columns left to
--- right). Returns the width and height used.
-function UI.Grid(row, items, size, gap, perLine, vertical)
+-- right). grow "right" / "left": every line starts at that corner instead of
+-- being centred, and goes that way. Returns the width and height used.
+function UI.Grid(row, items, size, gap, perLine, vertical, grow)
     local count = #items
     if count == 0 then return 0, 0 end
     perLine = math.max(1, math.min(perLine or count, count))
     local lines = math.ceil(count / perLine)
     local step = size + gap
+    local toLeft = grow == "left"
+    local corner, side = toLeft and "TOPRIGHT" or "TOPLEFT", toLeft and -1 or 1
     if vertical then
         for i = 1, count do
             local column, rank = math.floor((i - 1) / perLine), (i - 1) % perLine
             local item = items[i]
             item:ClearAllPoints()
-            item:SetPoint("TOPLEFT", row, "TOPLEFT", column * step, -rank * step)
+            item:SetPoint(corner, row, corner, side * column * step, -rank * step)
         end
         return lines * size + (lines - 1) * gap, perLine * size + (perLine - 1) * gap
     end
@@ -635,10 +684,10 @@ function UI.Grid(row, items, size, gap, perLine, vertical)
     for i = 1, count do
         local line, rank = math.floor((i - 1) / perLine), (i - 1) % perLine
         local inLine = math.min(perLine, count - line * perLine)
-        local offset = (width - (inLine * size + (inLine - 1) * gap)) / 2
+        local offset = grow and 0 or (width - (inLine * size + (inLine - 1) * gap)) / 2
         local item = items[i]
         item:ClearAllPoints()
-        item:SetPoint("TOPLEFT", row, "TOPLEFT", offset + rank * step, -line * step)
+        item:SetPoint(corner, row, corner, side * (offset + rank * step), -line * step)
     end
     return width, lines * size + (lines - 1) * gap
 end

@@ -14,7 +14,10 @@ A Paladin HUD for **World of Warcraft: Forever** (1.60.x). It reads your talents
 - **Your rotation**, with your best attack that is ready lit, one at a time, and Hammer of Wrath or Exorcism when they can be used.
 - **Hammer of Justice** lit when the target casts.
 - Control, defence and emergency spells, trinkets, potions, swing timer.
-- **Your blessings**, out of combat: your aura, Righteous Fury if you use it, and the blessing *you* gave to each ally, with its time left and who has Oath of Light. One click gives it, and the mouse over it lists the other choices.
+- **Your blessings**, out of combat: your aura, Righteous Fury if you use it, and the blessing *you* gave to each ally, with its time left, and who has Oath of Light. One click gives it, and the mouse over it lists the other choices.
+- **In a fight**, the allies you can cleanse, with a click; and if you like, your auras and blessings too.
+- **For a tank**, a line that tells when your target attacks an ally, and how many enemies are not on you.
+- **With Unsealed Wrath**, the Seal to take next.
 - **Before a fight**, an oil or a stone missing on the weapon, and a used trinket to change, with a click too.
 
 Everything can be moved, resized, hidden or sorted in a window that shows the HUD as you change it: `/durandal`.
@@ -43,7 +46,10 @@ Durandal affiche l'essentiel du Paladin et s'adapte à vos talents : Sacré, Sac
 - **Votre mana**, avec un repère doré : ce qu'il faut garder pour vos prochains soins. Attaquez tant que vous êtes au-dessus. Pendant une incantation, la barre montre ce que le sort va coûter.
 - **Vos effets à suivre** : Jugement sur la cible, Bouclier sacré, et les charges de vos talents.
 - **Votre rotation**, avec votre meilleure attaque prête allumée, une seule à la fois.
-- **Vos bénédictions**, hors combat : votre aura, Fureur vertueuse si vous vous en servez, et la bénédiction que *vous* avez mise à chaque allié. Un clic la met, et la souris dessus montre les autres choix.
+- **Vos bénédictions**, hors combat : votre aura, Fureur vertueuse si vous vous en servez, et la bénédiction que *vous* avez mise à chaque allié. Un clic la met, et la souris dessus montre les autres choix. Et qui a Oath of Light.
+- **En combat**, les alliés que vous pouvez purifier, au clic ; et si vous voulez, vos auras et bénédictions aussi.
+- **Pour un tank**, une ligne prévient quand votre cible attaque un allié, et combien d'ennemis ne sont pas sur vous.
+- **Avec Unsealed Wrath**, le prochain Sceau à prendre.
 
 `/durandal` ouvre les réglages, `/durandal report` donne un texte à copier si quelque chose manque.
 

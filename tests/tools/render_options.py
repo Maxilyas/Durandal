@@ -12,6 +12,7 @@ other icons are plain squares.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -49,6 +50,17 @@ def texture(name):
         else:
             h = hashlib.md5(name.encode()).digest()
             image = Image.new("RGBA", (64, 64), (60 + h[0] // 2, 50 + h[1] // 2, 60 + h[2] // 2, 255))
+    elif "CHARACTERCREATE-CLASSES" in name:      # stand-ins: one colour and one letter for each class
+        image = Image.new("RGBA", (256, 256), (0, 0, 0, 255))
+        pen = ImageDraw.Draw(image)
+        for (cx, cy), letter, color in (((0, 0), "W", (198, 155, 109)), ((1, 0), "M", (63, 199, 235)), ((0, 1), "H", (170, 211, 114)),
+                                        ((2, 1), "P", (235, 235, 235)), ((0, 2), "Pa", (244, 140, 186))):
+            pen.rectangle((cx * 64, cy * 64, cx * 64 + 63, cy * 64 + 63), fill=tuple(v // 2 for v in color) + (255,))
+            pen.text((cx * 64 + 32, cy * 64 + 30), letter, font=font(44), fill=color + (255,), anchor="mm")
+    elif "ReadyCheck-Ready" in name:
+        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        ImageDraw.Draw(image).line(((8, 34), (26, 54), (58, 10)), fill=(0, 60, 0, 255), width=20, joint="curve")
+        ImageDraw.Draw(image).line(((10, 34), (26, 51), (56, 12)), fill=(60, 230, 70, 255), width=11, joint="curve")
     elif "QuestionMark" in name:
         image = Image.new("RGBA", (64, 64), (120, 60, 60, 255))
     media[name] = image
@@ -56,6 +68,7 @@ def texture(name):
 
 
 def lines_of(text, face, width, wrap):
+    text = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", text)          # colour codes are not drawn
     if not wrap or width <= 0:
         return [text]
     lines, current = [], ""

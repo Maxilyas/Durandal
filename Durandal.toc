@@ -24,10 +24,13 @@ Swing.lua
 Icons.lua
 Auras.lua
 CastBar.lua
+Threat.lua
 Trinkets.lua
 Click.lua
 Reminders.lua
 Group.lua
+Cleanse.lua
+Swap.lua
 Layout.lua
 Edit.lua
 Share.lua
