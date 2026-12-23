@@ -424,6 +424,26 @@ local function offers(key)
 end
 check("the alerts of the row", offers("GLOW_attack") and offers("GLOW_execute"))
 
+-- What the blessings panel follows: a card for each kind of line
+pressPart("group")
+local function card(kind) return find(function(f) return rawget(f, "kind") == kind and rawget(f, "dots") ~= nil end) end
+local function dot(kind, value) for _, d in ipairs(card(kind).dots) do if d.value == value then return d end end end
+check("a card for what the player has, none for Oath of Light", card("aura") and card("fury") and card("blessing") and not card("oath"))
+local first, last = card("aura"), card("blessing")
+check("they share the width", math.abs(first:GetWidth() * 3 + 16 - (820 - 372 - 62)) < 0.1 and first:GetWidth() == last:GetWidth(), first:GetWidth())
+check("each looks as in the panel: aura in red, Righteous Fury in grey", first.icon.wash:IsShown() and not card("fury").icon.wash:IsShown())
+local went = {}
+for i = 1, 3 do press(card("fury"), "the card of Righteous Fury") went[i] = ns.db.track.fury end
+check("each click goes on to the next choice", table.concat(went, " ") == "never red grey", table.concat(went, " "))
+press(dot("fury", "red"), "its red dot")
+check("a dot is a choice of its own, and the card follows", ns.db.track.fury == "red" and card("fury").icon.wash:IsShown())
+press(dot("fury", "never"), "its ring")
+check("hidden: faded in the window, gone from the panel", card("fury").icon.__alpha < 0.5 and ns.modules.group.Examples().fury == nil)
+press(dot("fury", "grey"), "its grey dot")
+press(card("blessing"), "blessings") press(card("blessing"), "blessings")
+check("blessings: two choices only", ns.db.track.blessing == "red" and #card("blessing").dots == 2)
+pressPart("main")
+
 -- No setting lost: press everything, and see which settings can change ---------------------
 local changed = {}
 local function copy(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and copy(v) or v end return o end

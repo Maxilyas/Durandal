@@ -51,7 +51,7 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 - **Avant un combat** : `Reminders.lua`, `Trinkets.lua`.
 - **Réglages** : `Options.lua`, `Preview.lua` (le HUD dessiné dans la fenêtre), `Edit.lua` (à la souris), `Share.lua` (réglages en texte), `Report.lua` (`/durandal report`).
 
-Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
+Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Dans la fenêtre, chacune est une carte (`trackCard`, `Options.lua`) qui montre l'icône telle que le panneau la dessine quand l'effet manque (`UI.PaintMissing`). Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
 
 Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir se changer dans la fenêtre : `tests/options.lua` le vérifie. S'il prend une valeur parmi plusieurs, l'ajouter à `CHOICES` dans `Share.lua`.
 

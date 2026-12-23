@@ -627,6 +627,19 @@ function UI.Corners(icon)
     check:Hide()
     icon.check = check
 end
+-- An effect that is missing: under the red veil, or in plain grey. For an icon
+-- with its corners.
+function UI.PaintMissing(icon, quiet)
+    icon.wash:SetShown(not quiet)
+    ns.Method(icon.icon, "SetDesaturated", true)
+    if quiet then
+        icon:SetBorderColor(0, 0, 0, 1)
+        icon.icon:SetVertexColor(0.45, 0.45, 0.48)
+    else
+        icon:SetBorderColor(1, 0.16, 0.14, 1)
+        icon.icon:SetVertexColor(1, 1, 1)
+    end
+end
 function UI.CornerSize(icon, size)
     local small = math.max(9, math.floor(size * 0.48 + 0.5))
     icon.badge:SetSize(small, small)
