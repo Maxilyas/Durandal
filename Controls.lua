@@ -337,6 +337,227 @@ function C.SwitchLine(page, parent, width, key, get, set)
 end
 
 ---------------------------------------------------------------------------
+-- Cards: a setting shown by what it changes on screen. A drawing (`art`), a
+-- name, and below them what sets it (`control`). In a block, the cards that
+-- have something to offer share the width; one alone lies flat.
+--   spec.key or spec.name()   its name
+--   spec.tip or spec.tip()    text key of the line in its tooltip
+--   spec.art(card)            its drawing: a frame with Draw(on); stretches = true and Resize(width)
+--                             when it follows the width
+--   spec.offered()            false: not shown
+---------------------------------------------------------------------------
+local CardMixin = {}
+local CARD_ROOM = 56                       -- what goes under the drawing
+function CardMixin:Tall() return self.art:GetHeight() + CARD_ROOM end
+function CardMixin:Flat() return self.art:GetHeight() + 18 end
+function CardMixin:Fit(width, flat)
+    local art, name, control = self.art, self.name, self.control
+    self:SetSize(width, flat and self:Flat() or self:Tall())
+    if art.stretches then art:Resize(flat and 120 or math.min(150, width - 24)) end
+    art:ClearAllPoints()
+    name:ClearAllPoints()
+    control:ClearAllPoints()
+    if flat then
+        art:SetPoint("LEFT", self, "LEFT", 12, 0)
+        control:SetPoint("RIGHT", self, "RIGHT", -14, 0)
+        name:SetPoint("LEFT", art, "RIGHT", 14, 0)
+        name:SetPoint("RIGHT", control, "LEFT", -8, 0)
+    else
+        art:SetPoint("TOP", self, "TOP", 0, -11)
+        control:SetPoint("CENTER", self, "BOTTOM", 0, 14)
+        name:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 3, 25)
+        name:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3, 25)
+    end
+    name:SetJustifyH(flat and "LEFT" or "CENTER")
+end
+-- Its ground and its name; returns the colour of the ground.
+function CardMixin:Ground(on)
+    local ground = self.over and COLORS.control or on and COLORS.card or COLORS.well
+    fill(self.back, ground)
+    local color = on and COLORS.text or COLORS.soft
+    self.name:SetTextColor(color[1], color[2], color[3])
+    if self.spec.name then self.name:SetText(self.spec.name()) end
+    return ground
+end
+function CardMixin:Hover(on, title, line)
+    self.over = on
+    self.Refresh()
+    if not on then return C.HideTip() end
+    local tip = self.spec.tip
+    if type(tip) == "function" then tip = tip() end
+    C.Tip(self, title or self.name:GetText(), line or tip and L[tip])
+end
+function C.Card(parent, spec)
+    local b = CreateFrame("Button", nil, parent)
+    for k, v in pairs(CardMixin) do b[k] = v end
+    b.spec = spec
+    b.back = C.Round(b, 7)
+    b.name = C.Label(b, 11, COLORS.text, spec.key)
+    b.name:SetWordWrap(false)
+    b.art = spec.art(b)
+    b:SetScript("OnEnter", function() b:Hover(true) end)
+    b:SetScript("OnLeave", function() b:Hover(false) end)
+    return b
+end
+
+-- On or off, by a click anywhere on it.
+function C.SwitchCard(parent, spec, get, set)
+    local b = C.Card(parent, spec)
+    local look = switchLook(b, 26, 14)
+    b.control = look
+    b.Refresh = function()
+        local on = get() and true or false
+        b:Ground(on)
+        b.art:Draw(on)
+        look:Draw(on)
+    end
+    b:SetScript("OnClick", function()
+        set(not get())
+        b.Refresh()
+    end)
+    return b
+end
+
+-- Its choices are dots. choices: { value, ... }; dots(value) gives the colour of
+-- one, "never" being a ring. A click on the card goes on to the next choice.
+function C.Dot(frame, ring)
+    local dot = { disc = C.Disc(frame, 10), hole = ring and C.Disc(frame, 6, "ARTWORK", 2) or nil }
+    if dot.hole then dot.hole:SetPoint("CENTER", dot.disc, "CENTER", 0, 0) end
+    -- ground: what is behind a ring; without it, a plain dot.
+    function dot:Draw(size, color, ground)
+        self.disc:SetSize(size, size)
+        self.disc:SetVertexColor(color[1], color[2], color[3])
+        if self.hole then
+            self.hole:SetShown(ground ~= nil)
+            if ground then
+                self.hole:SetSize(size - 4, size - 4)
+                self.hole:SetVertexColor(ground[1], ground[2], ground[3])
+            end
+        end
+    end
+    return dot
+end
+function C.DotsCard(parent, spec, choices, tint, get, set)
+    local b = C.Card(parent, spec)
+    local row = CreateFrame("Frame", nil, b)
+    row:SetSize(#choices * 16, 18)
+    b.control, b.dots = row, {}
+    local function tell(value)
+        value = value or get()
+        b:Hover(true, b.name:GetText() .. " : " .. L[spec.text .. value], L[spec.text .. "TIP_" .. value])
+    end
+    for i, value in ipairs(choices) do
+        local d = CreateFrame("Button", nil, row)
+        d:SetSize(16, 18)
+        d:SetPoint("LEFT", row, "LEFT", (i - 1) * 16, 0)
+        d.value, d.dot = value, C.Dot(d, value == "never")
+        d.dot.disc:SetPoint("CENTER", d, "CENTER", 0, 0)
+        d:SetScript("OnEnter", function() tell(value) end)
+        d:SetScript("OnLeave", function() b:Hover(false) end)
+        d:SetScript("OnClick", function() set(value) tell(value) end)
+        b.dots[i] = d
+    end
+    b:SetScript("OnEnter", function() tell() end)
+    b:SetScript("OnClick", function()
+        local at = 1
+        for i, value in ipairs(choices) do if value == get() then at = i end end
+        set(choices[at % #choices + 1])
+        tell()
+    end)
+    b.Refresh = function()
+        local value = get()
+        local ground = b:Ground(value ~= "never")
+        b.art:Draw(value)
+        for _, d in ipairs(b.dots) do
+            local on = d.value == value
+            d.dot:Draw(on and 10 or 6, on and tint[value] or b.over and COLORS.soft or COLORS.track, on and ground or nil)
+        end
+    end
+    return b
+end
+
+-- A number, with - and +.
+function C.StepperCard(parent, spec, get, set, minValue, maxValue, show)
+    local b = C.Card(parent, spec)
+    local row = CreateFrame("Frame", nil, b)
+    row:SetSize(76, 16)
+    b.control = row
+    local value = C.Label(row, 12, COLORS.text)
+    value:SetPoint("CENTER", row, "CENTER", 0, 0)
+    for _, side in ipairs({ -1, 1 }) do
+        local step = C.Button(row, 20, 16, nil, "plain", function()
+            set(math.max(minValue, math.min(maxValue, get() + side)))
+            b.Refresh()
+        end)
+        step.text:SetText(side < 0 and "-" or "+")
+        step:SetPoint(side < 0 and "LEFT" or "RIGHT", row, side < 0 and "LEFT" or "RIGHT", 0, 0)
+    end
+    b.Refresh = function()
+        b:Ground(get() > minValue)
+        b.art:Draw(get() > minValue)
+        value:SetText(show(get()))
+    end
+    return b
+end
+
+-- Leads somewhere else. word: text key of what the click does.
+function C.LinkCard(parent, spec, word, onClick)
+    local b = C.Card(parent, spec)
+    local row = CreateFrame("Frame", nil, b)
+    row:SetSize(70, 14)
+    b.control = row
+    local text = C.Label(row, 11, COLORS.text, word)
+    text:SetPoint("CENTER", row, "CENTER", 0, 0)
+    b.text = text
+    b.Refresh = function()
+        b:Ground(true)
+        b.art:Draw(true)
+        text:SetTextColor(C.Accent())
+    end
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- A block of cards under its title. make(block): the list of its cards.
+-- columns: how many on a line, at most (else all of them).
+-- block.Any(): is there a card to show?
+local CARD_GAP, CARD_TOP = 8, 26
+function C.Cards(page, parent, width, key, make, columns)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(width, CARD_TOP)
+    C.Label(f, 14, COLORS.text, key):SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    f.cards = make(f)
+    f.Any = function()
+        for _, card in ipairs(f.cards) do if not card.spec.offered or card.spec.offered() then return true end end
+        return false
+    end
+    f.Refresh = function()
+        local list = {}
+        for _, card in ipairs(f.cards) do
+            local offered = not card.spec.offered or (card.spec.offered() and true or false)
+            card:SetShown(offered)
+            if offered then list[#list + 1] = card end
+        end
+        if #list == 0 then return end
+        local perLine = math.min(columns or #list, #list)
+        local each = (width - (perLine - 1) * CARD_GAP) / perLine
+        local y, tallest = CARD_TOP, 0
+        for i, card in ipairs(list) do
+            local column = (i - 1) % perLine
+            if column == 0 and i > 1 then y, tallest = y + tallest + CARD_GAP, 0 end
+            card:Fit(each, #list == 1)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", f, "TOPLEFT", column * (each + CARD_GAP), -y)
+            card.Refresh()
+            tallest = math.max(tallest, card:GetHeight())
+        end
+        f:SetHeight(y + tallest)
+    end
+    page:Add(f.Refresh)
+    return f
+end
+
+---------------------------------------------------------------------------
 -- Slider on one line: name, track, value.
 ---------------------------------------------------------------------------
 function C.Slider(page, parent, width, labelWidth, key, minValue, maxValue, step, get, set, format)

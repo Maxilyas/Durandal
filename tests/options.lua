@@ -132,7 +132,7 @@ for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "ma
 end
 -- The trinket to change: a part of its own, wherever it is, even with no trinket at all
 local function spot(key) return M.rect(part(key)) end
-local function choose(value) press(find(function(f) return rawget(f, "value") == value end), value) end
+local function choose(value) press(find(function(f) return rawget(f, "mode") == value end), value) end
 local function below(a, b) local _, ay = spot(a) local _, by = spot(b) return ay < by end
 pressPart("prep")
 check("before a fight: the trinket is not part of it", part("prep").mark:IsShown() and not part("trinket").mark:IsShown())
@@ -418,11 +418,62 @@ check("applied after the fight", not ns.modules.swing.frame:IsShown())
 
 -- Alerts are only offered for spells the player has
 pressPart("main")
-local function offers(key)
-    for _, f in ipairs(M.frames) do if f.__kind == "FontString" and f.__text == ns.L[key] and visible(f) then return true end end
-    return false
+-- A setting is a card; tip: the text key of its tooltip, or its own name.
+local function setting(tip) return find(function(f) local spec = rawget(f, "spec") return spec and (spec.tip == tip or spec.key == tip) or false end) end
+check("the alerts of the row", setting("GLOW_attack") and setting("GLOW_execute"))
+check("named after the spells known", setting("GLOW_execute").name.__text == ns.SpellName(24239) .. ", " .. ns.SpellName(10314), setting("GLOW_execute").name.__text)
+M.player.known[10314], M.player.known[24239] = nil, nil M.fire("SPELLS_CHANGED") M.advance(2)
+pressPart("util") pressPart("main")
+local alone = setting("GLOW_attack")
+check("neither known: no card for them, and the one left lies flat", not setting("GLOW_execute") and math.abs(alone:GetWidth() - 386) < 0.1 and alone:GetHeight() == 52, alone:GetHeight())
+M.player.known[10314], M.player.known[24239] = true, true M.fire("SPELLS_CHANGED") M.advance(2)
+pressPart("util") pressPart("main")
+
+-- Each card changes its setting, and its drawing says so
+local CARDS = {
+    main = { { "GLOW_attack", "glow", "attack" }, { "GLOW_execute", "glow", "execute" } },
+    util = { { "GLOW_interrupt", "glow", "interrupt" }, { "FORBEARANCE", nil, "forbearance" } },
+    seal = { { "GLOW_missing", "glow", "missing" }, { "GLOW_expiring", "glow", "expiring" } },
+    castbar = { { "GLOW_interrupt", "glow", "interrupt" }, { "SOUND_interrupt", "sound", "interrupt" } },
+    mana = { { "MANA_LOW", nil, "manaLowGlow" }, { "MANA_TEXT", nil, "manaText" }, { "MANA_CAST", nil, "manaCast" }, { "MANA_RULE", nil, "manaRule" }, { "MANA_COST", nil, "manaCost" } },
+    group = { { "GROUP_NAMES", nil, "groupNames" }, { "GROUP_CLASS", nil, "groupClass" }, { "GROUP_COMBAT", nil, "groupCombat" } },
+}
+for partKey, list in pairs(CARDS) do
+    pressPart(partKey)
+    local wrong
+    for _, one in ipairs(list) do
+        local card, store = setting(one[1]), one[2] and ns.db[one[2]] or ns.db
+        local drawn = {}
+        local draw = card and card.art.Draw
+        if card then card.art.Draw = function(self, on) drawn[#drawn + 1] = on draw(self, on) end end
+        local before = store[one[3]]
+        press(card, one[1])
+        if store[one[3]] ~= not before or drawn[#drawn] ~= not before then wrong = one[1] end
+        press(card, one[1])
+        if store[one[3]] ~= before or drawn[#drawn] ~= before then wrong = one[1] end
+        if card then card.art.Draw = draw M.click(card, "OnEnter") M.click(card, "OnLeave") end
+    end
+    check("the cards of " .. partKey, wrong == nil, wrong)
 end
-check("the alerts of the row", offers("GLOW_attack") and offers("GLOW_execute"))
+pressPart("mana")
+local reserve = setting("RESERVE_HELP")
+local steps = {}
+for _, f in ipairs(M.frames) do if f.__kind == "Button" and f.__parent == reserve.control then steps[#steps + 1] = f end end
+press(steps[2], "+")
+check("the heals to keep: one more", ns.db.reserve == 4)
+for _ = 1, 6 do press(steps[1], "-") end
+check("never under none", ns.db.reserve == 0)
+ns.db.reserve = 3
+pressPart("group")
+press(setting("PART_cleanse"), "the card of cleansing")
+check("leads to the page of cleansing", part("cleanse") and part("cleanse").mark:IsShown())
+-- Without the panel, the reminders are cards too
+ns.db.modules.group = false ns.RequestRebuild() M.advance(0.1)
+pressPart("prep")
+press(setting("PREP_blessing"), "blessing reminder") press(setting("PREP_fury"), "Righteous Fury reminder")
+check("the reminders", ns.db.prep.blessing == false and ns.db.track.fury == "red" and ns.ReminderOn("fury"))
+press(setting("PREP_blessing"), "blessing reminder") press(setting("PREP_fury"), "Righteous Fury reminder")
+ns.db.modules.group = true ns.RequestRebuild() M.advance(0.1)
 
 -- What the blessings panel follows: a card for each kind of line
 pressPart("group")
@@ -431,14 +482,14 @@ local function dot(kind, value) for _, d in ipairs(card(kind).dots) do if d.valu
 check("a card for what the player has, none for Oath of Light", card("aura") and card("fury") and card("blessing") and not card("oath"))
 local first, last = card("aura"), card("blessing")
 check("they share the width", math.abs(first:GetWidth() * 3 + 16 - (820 - 372 - 62)) < 0.1 and first:GetWidth() == last:GetWidth(), first:GetWidth())
-check("each looks as in the panel: aura in red, Righteous Fury in grey", first.icon.wash:IsShown() and not card("fury").icon.wash:IsShown())
+check("each looks as in the panel: aura in red, Righteous Fury in grey", first.art.wash:IsShown() and not card("fury").art.wash:IsShown())
 local went = {}
 for i = 1, 3 do press(card("fury"), "the card of Righteous Fury") went[i] = ns.db.track.fury end
 check("each click goes on to the next choice", table.concat(went, " ") == "never red grey", table.concat(went, " "))
 press(dot("fury", "red"), "its red dot")
-check("a dot is a choice of its own, and the card follows", ns.db.track.fury == "red" and card("fury").icon.wash:IsShown())
+check("a dot is a choice of its own, and the card follows", ns.db.track.fury == "red" and card("fury").art.wash:IsShown())
 press(dot("fury", "never"), "its ring")
-check("hidden: faded in the window, gone from the panel", card("fury").icon.__alpha < 0.5 and ns.modules.group.Examples().fury == nil)
+check("hidden: faded in the window, gone from the panel", card("fury").art.__alpha < 0.5 and ns.modules.group.Examples().fury == nil)
 press(dot("fury", "grey"), "its grey dot")
 press(card("blessing"), "blessings") press(card("blessing"), "blessings")
 check("blessings: two choices only", ns.db.track.blessing == "red" and #card("blessing").dots == 2)
@@ -493,7 +544,7 @@ for _, page in ipairs({ "hud", "look", "more" }) do
         ns.db.rowLayout.group, ns.db.rowLayout.cleanse = { mode = "stack" }, { mode = "stack" }
         ns.RequestRebuild() M.advance(0.1)
         pressPart("group")
-        press(find(function(f) return f.__kind == "Button" and visible(f) and textOf(f) == ns.L.CLEANSE_OPEN end), "the page of cleansing, from the panel's")
+        press(setting("PART_cleanse"), "the page of cleansing, from the panel's")
         check("cleansing has its own page", part("cleanse") and part("cleanse").mark:IsShown())
         touchAll()
         ns.db.rowLayout.cleanse = { mode = "column" } ns.RequestRebuild() M.advance(0.1)

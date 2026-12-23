@@ -2,12 +2,12 @@
 """Draws scenes of the options window as images, without the game.
 
 Usage: python3 tests/tools/render_options.py OUT_DIR [scene ...]
-       (scenes: welcome welcome-new welcome-combat off far hud util order items tiles seal mana group prep trinket-first list look more report)
+       (scenes: page-PART or page-PART-rest for the page of a part (main util mana...); welcome welcome-new welcome-combat off far hud util order items tiles seal mana group prep trinket-first list look more report)
 
 Needs Pillow and lua5.1. It is a check of the layout (places, overlaps, texts
 too long), close to the game but not the game: the font is only similar.
-DURANDAL_ICONS can name a folder of pictures called <spell or item id>.png; the
-other icons are plain squares.
+DURANDAL_ICONS can name a folder of pictures called <spell or item id>.png, or
+by the name of a picture of the game (VoiceChat-On.png); the others are plain squares.
 """
 import hashlib
 import json
@@ -57,6 +57,8 @@ def texture(name):
                                         ((2, 1), "P", (235, 235, 235)), ((0, 2), "Pa", (244, 140, 186))):
             pen.rectangle((cx * 64, cy * 64, cx * 64 + 63, cy * 64 + 63), fill=tuple(v // 2 for v in color) + (255,))
             pen.text((cx * 64 + 32, cy * 64 + 30), letter, font=font(44), fill=color + (255,), anchor="mm")
+    elif ICONS and name.startswith("Interface\\") and os.path.exists(os.path.join(ICONS, name.split("\\")[-1] + ".png")):
+        image = Image.open(os.path.join(ICONS, name.split("\\")[-1] + ".png")).convert("RGBA")
     elif "ReadyCheck-Ready" in name:
         image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         ImageDraw.Draw(image).line(((8, 34), (26, 54), (58, 10)), fill=(0, 60, 0, 255), width=20, joint="curve")

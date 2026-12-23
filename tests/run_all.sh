@@ -42,6 +42,9 @@ run "edit mode, key labels" "$T/edit.lua" "$T" "$A"
 run "key labels (game buttons)" "$T/keys.lua" "$T" "$A" buttons
 run "key labels (slot numbers)" "$T/keys.lua" "$T" "$A" slots
 run "options window" "$T/options.lua" "$T" "$A"
+run "every page, level 1" "$T/pages.lua" "$T" "$A" new
+run "every page, Unsealed Wrath in French" "$T/pages.lua" "$T" "$A" retEcho frFR
+run "every page, Protection" "$T/pages.lua" "$T" "$A" protection
 run "level 1 paladin" "$T/newcomer.lua" "$T" "$A"
 run "settings as a text" "$T/share.lua" "$T" "$A"
 run "trinkets, detached rows" "$T/rows.lua" "$T" "$A"

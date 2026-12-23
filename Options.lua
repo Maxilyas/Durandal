@@ -375,7 +375,7 @@ local function iconBlock(page, parent, partKey)
                 titles[g]:SetShown(#list > 0 or shown.order)
                 if #list > 0 or shown.order then y = y - 20 end
             end
-            local count = #list
+            local count, tallest = #list, 0
             if shown.order and rowName ~= "free" then count = count + 1 end      -- "+"
             for i = 1, count do
                 used = used + 1
@@ -385,8 +385,12 @@ local function iconBlock(page, parent, partKey)
                 cell:ClearAllPoints()
                 cell:SetPoint("TOPLEFT", f, "TOPLEFT", column * CELL, y - line * CELL_HEIGHT)
                 paintCell(cell, rowName, list[i])
+                -- The last line is only as high as its names.
+                if i == 1 or column == 0 then tallest = 0 end
+                tallest = math.max(tallest, C.TextHeight(cell.name, 10, CELL - 4))
             end
             y = y - math.ceil(count / COLUMNS) * CELL_HEIGHT
+            if count > 0 then y = y + math.max(0, CELL_HEIGHT - CELL_ICON - 8 - tallest) end
         end
         if used == 0 then help:SetText(L.ICONS_NONE) end
         auto:SetShown(chosen)
@@ -403,21 +407,17 @@ local function iconBlock(page, parent, partKey)
 end
 
 ---------------------------------------------------------------------------
--- Block: where a row of icons goes (three small drawings)
+-- Block: where a part goes, three small drawings. choices: { value, text key,
+-- pieces = { { x, y, width, height [, true: the part itself] }, ... } in a box of
+-- 68 x 40 }. tip: text key of how to move it, for all but the first choice.
 ---------------------------------------------------------------------------
-local PLACES = { "stack", "row", "column" }
--- The green piece of each drawing: x, y, width, height in a 68 x 38 box.
-local PLACE_SHAPES = { stack = { 17, 26, 34, 7 }, row = { 17, 31, 34, 7 }, column = { 58, 5, 7, 28 } }
-
-local function placeBlock(page, parent, rowName)
+local function pictures(page, parent, key, choices, get, set, tip)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(SIDE, 96)
-    local title = C.Label(f, 14, COLORS.text, "PLACE")
-    title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    local cards = {}
-    local gap = 8
+    C.Label(f, 14, COLORS.text, key):SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    local cards, gap = {}, 8
     local width = (SIDE - 2 * gap) / 3
-    for i, mode in ipairs(PLACES) do
+    for i, choice in ipairs(choices) do
         local b = CreateFrame("Button", nil, f)
         b:SetSize(width, 70)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (width + gap), -24)
@@ -426,38 +426,35 @@ local function placeBlock(page, parent, rowName)
         local box = CreateFrame("Frame", nil, b)
         box:SetSize(68, 40)
         box:SetPoint("TOP", b, "TOP", 0, -7)
-        local function piece(x, y, w, h)
+        local own
+        for _, at in ipairs(choice.pieces) do
             local t = box:CreateTexture(nil, "ARTWORK")
             t:SetTexture(UI.WHITE)
-            t:SetSize(w, h)
-            t:SetPoint("TOPLEFT", box, "TOPLEFT", x, -y)
+            t:SetSize(at[3], at[4])
+            t:SetPoint("TOPLEFT", box, "TOPLEFT", at[1], -at[2])
             t:SetVertexColor(COLORS.track[1] * 1.4, COLORS.track[2] * 1.4, COLORS.track[3] * 1.4)
-            return t
+            if at[5] then own = t end
         end
-        piece(17, 8, 34, 7)
-        piece(17, 17, 34, 7)
-        local shape = PLACE_SHAPES[mode]
-        local own = piece(shape[1], shape[2], shape[3], shape[4])
-        local text = C.Label(b, 12, COLORS.text, "PLACE_" .. mode)
+        local text = C.Label(b, 12, COLORS.text, choice[2])
         text:SetPoint("BOTTOM", b, "BOTTOM", 0, 6)
         text:SetWidth(width - 6)
         text:SetJustifyH("CENTER")
         text:SetWordWrap(false)
         local function paint(over)
-            local on = ns.RowLayout(rowName).mode == mode
+            local on = get() == choice[1]
             local r, g, bl = C.Accent()
             ring:SetShown(on)
             ring:SetColor(r, g, bl)
             C.Fill(back, over and not on and COLORS.control or COLORS.card)
             own:SetVertexColor(r, g, bl)
         end
-        b:SetScript("OnEnter", function() paint(true) end)
-        b:SetScript("OnLeave", function() paint(false) end)
-        b:SetScript("OnClick", function()
-            ns.RowLayout(rowName).mode = mode
-            apply()
+        b:SetScript("OnEnter", function()
+            paint(true)
+            if tip and i > 1 then C.Tip(b, L[choice[2]], L[tip]) end
         end)
-        b.mode = mode
+        b:SetScript("OnLeave", function() paint(false) C.HideTip() end)
+        b:SetScript("OnClick", function() set(choice[1]) apply() end)
+        b.mode = choice[1]
         cards[i] = paint
     end
     page:Add(function()
@@ -465,6 +462,31 @@ local function placeBlock(page, parent, rowName)
     end)
     return f
 end
+
+-- A row of icons is under the bars; the panel and the reminders are on either
+-- side of them.
+local BARS = { { 17, 8, 34, 7 }, { 17, 17, 34, 7 } }
+local UNDER = { stack = { 17, 26, 34, 7 }, row = { 5, 33, 34, 6 }, column = { 59, 4, 6, 30 } }
+local RIGHT_OF = { stack = { 54, 8, 6, 20 }, row = { 17, 32, 34, 6 }, column = { 61, 2, 6, 34 } }
+local LEFT_OF = { stack = { 8, 8, 6, 16 }, row = { 17, 32, 34, 6 }, column = { 1, 2, 6, 34 } }
+local PLACE_SHAPES = { main = UNDER, util = UNDER, items = UNDER, group = RIGHT_OF, cleanse = RIGHT_OF, prep = LEFT_OF }
+local PLACE_TIPS = { prep = "REMINDERS_MOVE" }
+local function placeBlock(page, parent, rowName)
+    local choices = {}
+    for i, mode in ipairs({ "stack", "row", "column" }) do
+        local at = PLACE_SHAPES[rowName][mode]
+        choices[i] = { mode, "PLACE_" .. mode, pieces = { BARS[1], BARS[2], { at[1], at[2], at[3], at[4], true } } }
+    end
+    return pictures(page, parent, "PLACE", choices, function() return ns.RowLayout(rowName).mode end,
+        function(mode) ns.RowLayout(rowName).mode = mode end, PLACE_TIPS[rowName] or "PLACE_HELP")
+end
+
+-- The trinket among the other reminders, or away from them.
+local TRINKET_PLACES = {
+    { "first", "TRINKET_first", pieces = { { 26, 8, 34, 7 }, { 26, 17, 34, 7 }, { 13, 14, 8, 8 }, { 13, 25, 8, 8 }, { 13, 3, 8, 8, true } } },
+    { "last", "TRINKET_last", pieces = { { 26, 8, 34, 7 }, { 26, 17, 34, 7 }, { 13, 3, 8, 8 }, { 13, 14, 8, 8 }, { 13, 25, 8, 8, true } } },
+    { "free", "TRINKET_free", pieces = { { 20, 8, 34, 7 }, { 20, 17, 34, 7 }, { 7, 3, 8, 8 }, { 7, 14, 8, 8 }, { 58, 28, 9, 9, true } } },
+}
 
 ---------------------------------------------------------------------------
 -- Page "My HUD": the settings of each part, built when first opened
@@ -477,169 +499,292 @@ local SIZE_RANGE = {
 local MAX_PER_LINE = 20
 local PREP = { "blessing", "aura", "fury", "oil" }
 
--- Switches of each part: { title key, { text key, table, setting [, spells
--- it is about] }, ... }
-local PART_SWITCHES = {
-    castbar = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt" }, { "SOUND_interrupt", sound, "interrupt" } } },
-    threat = { { "ALERTS", { "GLOW_taunt", glow, "taunt", { "sealOfFury" } } } },
-    tiles = { { "ALERTS", { "GLOW_missing_tile", glow, "missing", { "holyShield" } } } },
-    seal = { { "ALERTS", { "GLOW_missing", glow, "missing" }, { "GLOW_expiring", glow, "expiring" } } },
-    mana = {
-        { "ALERTS", { "MANA_LOW", db, "manaLowGlow" } },
-        { "DETAILS", { "MANA_TEXT", db, "manaText" }, { "MANA_CAST", db, "manaCast" }, { "MANA_RULE", db, "manaRule" },
-            { "MANA_COST", db, "manaCost" } },
-    },
-    main = { { "ALERTS", { "GLOW_attack", glow, "attack" }, { "GLOW_execute", glow, "execute", { "hammerOfWrath", "exorcism" } } } },
-    util = { { "ALERTS", { "GLOW_interrupt", glow, "interrupt", { "hammerOfJustice" } } },
-        { "DETAILS", { "FORBEARANCE", db, "forbearance", { "divineShield", "divineProtection", "templarsBulwark", "blessingOfProtection" } } } },
-    group = { { "DETAILS", { "GROUP_NAMES", db, "groupNames" }, { "GROUP_CLASS", db, "groupClass" } },
-        { "IN_COMBAT", { "GROUP_COMBAT", db, "groupCombat" } } },
-}
--- An alert about spells is only offered to who knows one of them.
-local function offered(entry)
-    if not entry[4] then return true end
-    for _, key in ipairs(entry[4]) do
-        if ns.KnownSpell(key) then return true end
-    end
+---------------------------------------------------------------------------
+-- The drawings of the cards: what the setting changes on the HUD, as the HUD
+-- draws it, and dull once it is off.
+---------------------------------------------------------------------------
+local ART = 34
+local RED, AMBER = { 1, 0.20, 0.14 }, { 1, 0.52, 0.10 }                  -- as the bar of the Seal
+local GOLD, WHITE = { 1, 0.82, 0.25, 0.95 }, { 1, 1, 1, 0.65 }           -- the marks of the mana bar
+
+-- One of these spells, known if possible, for a picture.
+local function spellOf(...)
+    for _, key in ipairs({ ... }) do if ns.KnownSpell(key) then return ns.KnownSpell(key) end end
+    local ids = ns.SPELLS[(...)].ids
+    return ids[#ids]
+end
+local function knows(...)
+    for _, key in ipairs({ ... }) do if ns.KnownSpell(key) then return true end end
     return false
+end
+local function bestAttack()
+    for _, key in ipairs(ns.build and ns.build.attacks or {}) do if ns.KnownSpell(key) then return ns.KnownSpell(key) end end
+    return spellOf("judgement")
+end
+
+-- An icon. paint(icon): how the setting makes it look; without it, plain.
+local function iconArt(spell, paint)
+    return function(card)
+        local icon = UI.Icon(card, ART)
+        ns.Method(icon.cd, "Hide")
+        UI.Corners(icon)
+        UI.CornerSize(icon, ART)
+        function icon:Draw(on)
+            self:SetSpell(spell())
+            local r, g, b = UI.ThemeAccent()
+            if on then self:SetBorderColor(r * 0.55, g * 0.55, b * 0.55, 1) else self:SetBorderColor(0, 0, 0, 1) end
+            ns.Method(self.icon, "SetDesaturated", not on)
+            local shade = on and 1 or 0.5
+            self.icon:SetVertexColor(shade, shade, shade)
+            self:SetAlpha(on and 1 or 0.6)
+            if self.light then self.light:Hide() end
+            self.label:SetText("")
+            self.badge:Hide()
+            if paint and on then paint(self) end
+        end
+        return icon
+    end
+end
+-- Lit up. color(): the red of an alert, or the player's highlight colour.
+local function litArt(spell, color)
+    return iconArt(spell, function(icon)
+        if not icon.light then
+            icon.light = CreateFrame("Frame", nil, icon.over)
+            icon.light:SetAllPoints(icon)
+            icon.light:SetFrameLevel(icon.over:GetFrameLevel() + 2)
+            icon.halo = UI.Halo(icon.light, icon)
+            icon.halo:Layout(10, 2)
+        end
+        icon.halo:Paint(color())
+        icon.light:Show()
+    end)
+end
+local function red() return RED[1], RED[2], RED[3] end
+-- What Forbearance blocks: grey, its time left, a red edge.
+local function paintBlocked(icon)
+    local edge = UI.COLORS.blocked
+    icon:SetBorderColor(edge[1], edge[2], edge[3], 1)
+    ns.Method(icon.icon, "SetDesaturated", true)
+    icon.icon:SetVertexColor(0.45, 0.45, 0.48)
+    icon.label:ClearAllPoints()
+    icon.label:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    UI.SetFont(icon.label, 15)
+    icon.label:SetText("42")
+end
+-- A picture of the game's own. extra: a second one on top, once on.
+local function pictureArt(file, coords, extra)
+    return function(card)
+        local f = CreateFrame("Frame", nil, card)
+        f:SetSize(ART, ART)
+        local function layer(name, sub)
+            local t = f:CreateTexture(nil, "ARTWORK", nil, sub)
+            t:SetTexture(name)
+            t:SetPoint("CENTER", f, "CENTER", 0, 0)
+            t:SetSize(30, 30)
+            if coords then t:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) end
+            return t
+        end
+        local base, top = layer(file, 0), extra and layer(extra, 1)
+        function f:Draw(on)
+            ns.Method(base, "SetDesaturated", not on)
+            base:SetAlpha(on and 1 or 0.6)
+            if top then top:SetShown(on and true or false) end
+        end
+        return f
+    end
+end
+
+-- A small bar. look: { height, share, color, marks = { { at (0 to 1, or a function),
+-- width in pixels or `to` = the end, color } }, line (0 to 1), text(), corner, edge }.
+local function barArt(look)
+    return function(card)
+        local f = CreateFrame("Frame", nil, card)
+        f:SetSize(100, look.height)
+        f.stretches = true
+        local back = f:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0.02, 0.025, 0.035, 1)
+        local fill = f:CreateTexture(nil, "ARTWORK")
+        fill:SetTexture(UI.TEX.bar)
+        fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+        fill:SetShown(look.share > 0)
+        local marks = {}
+        for i, mark in ipairs(look.marks or {}) do
+            marks[i] = f:CreateTexture(nil, "OVERLAY", nil, 3)
+            marks[i]:SetColorTexture(mark.color[1], mark.color[2], mark.color[3], mark.color[4])
+        end
+        local line = look.line and f:CreateTexture(nil, "OVERLAY", nil, 4)
+        if line then
+            line:SetColorTexture(0.62, 0.86, 1, 0.95)
+            line:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+        end
+        local text = look.text and UI.Text(f, 11)
+        if text then text:SetPoint(look.corner or "CENTER", f, look.corner or "CENTER", look.corner == "LEFT" and 6 or look.corner == "RIGHT" and -5 or 0, 0) end
+        local edge = look.edge and CreateFrame("Frame", nil, f)
+        if edge then
+            edge:SetAllPoints()
+            local halo = UI.Halo(edge, f)
+            halo:Layout(6, 1)
+            halo:Paint(look.edge[1], look.edge[2], look.edge[3])
+        end
+        local inner = 98
+        local function lay()
+            local high = look.height - 2
+            fill:SetSize(math.max(1, inner * look.share), high)
+            for i, mark in ipairs(look.marks or {}) do
+                local at = type(mark.at) == "function" and mark.at() or mark.at
+                marks[i]:ClearAllPoints()
+                marks[i]:SetPoint("TOPLEFT", f, "TOPLEFT", 1 + inner * at, -1)
+                marks[i]:SetSize(mark.to and inner * (mark.to - at) or 2, high)
+            end
+            if line then line:SetSize(inner * look.line, 2) end
+        end
+        function f:Resize(width) self:SetWidth(width) inner = width - 2 lay() end
+        function f:Draw(on)
+            local c = look.color
+            if on then fill:SetVertexColor(c[1], c[2], c[3]) else fill:SetVertexColor(0.30, 0.34, 0.42) end
+            lay()
+            for _, mark in ipairs(marks) do mark:SetShown(on and true or false) end
+            if line then line:SetShown(on and true or false) end
+            if edge then edge:SetShown(on and true or false) end
+            if text then
+                text:SetText(look.text())
+                text:SetAlpha(on and 1 or look.keep and 0.45 or 0)
+            end
+        end
+        return f
+    end
+end
+local function manaArt(look)
+    look.height, look.share, look.color = 14, look.share or 0.62, UI.MANA
+    return barArt(look)
+end
+
+-- The name of an ally beside their icon.
+local function nameArt(card)
+    local f = CreateFrame("Frame", nil, card)
+    f:SetSize(58, ART)
+    local icon = iconArt(function() return (ns.modules.group.Sample("blessing") or {}).spell or spellOf("blessingOfMight") end)(f)
+    icon:SetIconSize(26)
+    icon:SetPoint("LEFT", f, "LEFT", 0, 0)
+    local text = UI.Text(f, 11)
+    text:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    function f:Draw(on)
+        icon:Draw(on)
+        text:SetText(L.GROUP_ALLY)
+        text:SetTextColor(0.78, 0.61, 0.43)
+        text:SetAlpha(on and 1 or 0)
+    end
+    return f
+end
+local function sampleOf(kind, fallback)
+    return function() return (ns.modules.group.Sample(kind) or {}).spell or spellOf(fallback) end
+end
+
+---------------------------------------------------------------------------
+-- The cards of each part: { title = text key, columns = most on a line,
+-- { spec (see C.Card), table, setting }, ... }
+---------------------------------------------------------------------------
+local function stun() return spellOf("hammerOfJustice") end
+local INTERRUPT = { key = "CARD_interrupt", tip = "GLOW_interrupt", art = litArt(stun, red) }
+local PART_CARDS = {
+    castbar = { title = "ALERTS", { INTERRUPT, glow, "interrupt" },
+        { { key = "CARD_sound", tip = "SOUND_interrupt", art = pictureArt("Interface\\Common\\VoiceChat-Speaker", nil, "Interface\\Common\\VoiceChat-On") }, sound, "interrupt" } },
+    threat = { title = "ALERTS", { { key = "GLOW_taunt", offered = function() return knows("sealOfFury") end,
+        art = litArt(function() return spellOf("judgement") end, red) }, glow, "taunt" } },
+    tiles = { title = "ALERTS", { { key = "GLOW_missing_tile", offered = function() return knows("holyShield") end,
+        art = iconArt(function() return spellOf("holyShield") end, function(icon) UI.PaintMissing(icon, false) end) }, glow, "missing" } },
+    seal = { title = "ALERTS",
+        { { key = "CARD_noseal", tip = "GLOW_missing", art = barArt({ height = 16, share = 0, color = RED, edge = RED, corner = "LEFT", keep = true,
+            text = function() return L.NO_SEAL end }) }, glow, "missing" },
+        { { key = "CARD_ending", tip = "GLOW_expiring", art = barArt({ height = 16, share = 0.14, color = { 1, 0.86, 0.42 }, edge = AMBER, corner = "RIGHT", keep = true,
+            text = function() return "4" end }) }, glow, "expiring" } },
+    main = { title = "ALERTS", { { key = "CARD_attack", tip = "GLOW_attack", art = litArt(bestAttack, UI.HighlightColor) }, glow, "attack" },
+        { { art = litArt(function() return spellOf("hammerOfWrath", "exorcism") end, UI.HighlightColor), tip = "GLOW_execute",
+            name = function()
+                local names = {}
+                for _, key in ipairs({ "hammerOfWrath", "exorcism" }) do names[#names + 1] = ns.KnownSpell(key) and ns.SpellName(ns.KnownSpell(key)) or nil end
+                return table.concat(names, ", ")
+            end, offered = function() return knows("hammerOfWrath", "exorcism") end }, glow, "execute" } },
+    util = { title = "ALERTS", { { key = INTERRUPT.key, tip = INTERRUPT.tip, art = INTERRUPT.art, offered = function() return knows("hammerOfJustice") end }, glow, "interrupt" },
+        { { key = "CARD_forbearance", tip = "FORBEARANCE", offered = function() return knows("blessingOfProtection", "templarsBulwark", "divineShield", "divineProtection") end,
+            art = iconArt(function() return spellOf("blessingOfProtection", "templarsBulwark", "divineShield", "divineProtection") end, paintBlocked) }, db, "forbearance" } },
+    mana = { title = "MANA_SHOWS", columns = 3,
+        { { key = "CARD_low", tip = "MANA_LOW", art = manaArt({ share = 0.17, edge = RED }) }, db, "manaLowGlow" },
+        { { key = "CARD_number", tip = "MANA_TEXT", art = manaArt({ text = function() return "1650" end }) }, db, "manaText" },
+        { { key = "CARD_cast", tip = "MANA_CAST", art = manaArt({ marks = { { at = 0.44, to = 0.62, color = { 0.03, 0.04, 0.09, 0.62 } }, { at = 0.43, color = { 1, 1, 1, 0.95 } } } }) }, db, "manaCast" },
+        { { key = "CARD_rule", tip = "MANA_RULE", art = manaArt({ line = 0.45 }) }, db, "manaRule" },
+        { { key = "CARD_cost", tip = "MANA_COST", art = manaArt({ marks = { { at = 0.22, color = WHITE } } }) }, db, "manaCost" } },
+    group = { title = "DETAILS", { { key = "CARD_names", tip = "GROUP_NAMES", art = nameArt }, db, "groupNames" },
+        { { key = "CARD_class", tip = "GROUP_CLASS", art = iconArt(sampleOf("blessing", "blessingOfMight"), function(icon)
+            icon.badge:SetShown(UI.ClassIcon(icon.badge.icon, "WARRIOR"))
+        end) }, db, "groupClass" },
+        { { key = "IN_COMBAT", tip = "GROUP_COMBAT", art = pictureArt("Interface\\CharacterFrame\\UI-StateIcon", { 0.5, 1, 0, 0.49 }) }, db, "groupCombat" } },
+}
+-- before, after: cards of another kind, made by before(block) and after(block).
+local function partCards(page, parent, key, before, after)
+    local part = PART_CARDS[key]
+    return C.Cards(page, parent, SIDE, part.title, function(block)
+        local list = {}
+        if before then list[1] = before(block) end
+        for _, one in ipairs(part) do
+            list[#list + 1] = C.SwitchCard(block, one[1], getter(one[2], one[3]), setter(one[2], one[3]))
+        end
+        if after then list[#list + 1] = after(block) end
+        return list
+    end, part.columns)
 end
 
 ---------------------------------------------------------------------------
 -- Block: what the blessings panel follows. A card for each kind of line, with
--- its icon as the panel shows it when the effect is missing. A click goes on
--- to the next choice (ns.TRACKED); each dot is one of them.
+-- its icon as the panel shows it when the effect is missing (ns.TRACKED).
 ---------------------------------------------------------------------------
 local TRACK_TINT = { red = { 1.00, 0.27, 0.22 }, grey = { 0.66, 0.69, 0.74 }, never = { 0.45, 0.48, 0.54 } }
-local TRACK_TOP, TRACK_CARD, TRACK_ICON = 26, 86, 34
-
--- A dot of a choice; "never" is a ring, on this ground. dot:Draw(size, color, ground)
-local function trackDot(frame, value)
-    local dot = { disc = C.Disc(frame, 10), hole = value == "never" and C.Disc(frame, 6, "ARTWORK", 2) or nil }
-    if dot.hole then dot.hole:SetPoint("CENTER", dot.disc, "CENTER", 0, 0) end
-    function dot:Draw(size, color, ground)
-        self.disc:SetSize(size, size)
-        self.disc:SetVertexColor(color[1], color[2], color[3])
-        if self.hole then
-            self.hole:SetShown(ground ~= nil)
-            if ground then
-                self.hole:SetSize(size - 4, size - 4)
-                self.hole:SetVertexColor(ground[1], ground[2], ground[3])
-            end
+local function track() return ns.db.track end
+local function trackArt(kind)
+    return function(card)
+        local icon = UI.Icon(card, ART)
+        ns.Method(icon.cd, "Hide")
+        UI.Corners(icon)
+        function icon:Draw(value)
+            local sample = ns.modules.group.Sample(kind)
+            if sample then self:SetSpell(sample.spell) end
+            UI.PaintMissing(self, value ~= "red")
+            self:SetAlpha(value == "never" and 0.3 or 1)
         end
+        return icon
     end
-    return dot
 end
-
-local function trackCard(parent, kind)
-    local b = CreateFrame("Button", nil, parent)
-    local choices = ns.TRACKED[kind]
-    b.kind = kind
-    b.back = C.Round(b, 7)
-    b.icon = UI.Icon(b, TRACK_ICON)
-    ns.Method(b.icon.cd, "Hide")
-    UI.Corners(b.icon)
-    b.icon:SetPoint("TOP", b, "TOP", 0, -9)
-    b.icon:EnableMouse(false)
-    b.name = C.Label(b, 11, COLORS.text, "REMINDER_" .. kind)
-    b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -6)
-    b.name:SetJustifyH("CENTER")
-    b.name:SetWordWrap(false)
-    local over = false
-    local function set(value)
-        ns.db.track[kind] = value
-        apply()
-        b.Refresh()
-    end
-    local function hover(on, value)
-        over = on
-        b.Refresh()
-        if not on then return C.HideTip() end
-        value = value or ns.db.track[kind]
-        C.Tip(b, L["REMINDER_" .. kind] .. " : " .. L["TRACK_" .. value], L["TRACK_TIP_" .. value])
-    end
-    b.dots = {}
-    for i, value in ipairs(choices) do
-        local d = CreateFrame("Button", nil, b)
-        d:SetSize(16, 18)
-        d:SetPoint("CENTER", b, "BOTTOM", (i - (#choices + 1) / 2) * 16, 13)
-        d.value, d.dot = value, trackDot(d, value)
-        d.dot.disc:SetPoint("CENTER", d, "CENTER", 0, 0)
-        d:SetScript("OnEnter", function() hover(true, value) end)
-        d:SetScript("OnLeave", function() hover(false) end)
-        d:SetScript("OnClick", function() set(value) hover(true, value) end)
-        b.dots[i] = d
-    end
-    b:SetScript("OnEnter", function() hover(true) end)
-    b:SetScript("OnLeave", function() hover(false) end)
-    b:SetScript("OnClick", function()
-        local at = 1
-        for i, value in ipairs(choices) do if value == ns.db.track[kind] then at = i end end
-        set(choices[at % #choices + 1])
-        hover(true)
-    end)
-    b.Refresh = function()
-        local value = ns.db.track[kind]
-        local hidden = value == "never"
-        local ground = over and COLORS.control or hidden and COLORS.well or COLORS.card
-        C.Fill(b.back, ground)
-        UI.PaintMissing(b.icon, value ~= "red")
-        b.icon:SetAlpha(hidden and 0.3 or 1)
-        local color = hidden and COLORS.soft or COLORS.text
-        b.name:SetTextColor(color[1], color[2], color[3])
-        for _, d in ipairs(b.dots) do
-            local on = d.value == value
-            d.dot:Draw(on and 10 or 6, on and TRACK_TINT[value] or over and COLORS.soft or COLORS.track, on and ground or nil)
-        end
-    end
-    return b
-end
-
 local function trackBlock(page, parent)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(SIDE, TRACK_TOP + TRACK_CARD)
-    C.Label(f, 14, COLORS.text, "TRACK"):SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    local legend, cards = {}, {}
-    for i, value in ipairs({ "never", "grey", "red" }) do          -- from the right edge
-        local text, dot = C.Label(f, 11, COLORS.soft, "TRACK_" .. value), trackDot(f, value)
+    local f = C.Cards(page, parent, SIDE, "TRACK", function(block)
+        local list = {}
+        for i, kind in ipairs(ns.TRACK_ORDER) do
+            list[i] = C.DotsCard(block, { key = "REMINDER_" .. kind, text = "TRACK_", art = trackArt(kind),
+                offered = function() return ns.modules.group.Sample(kind) ~= nil end }, ns.TRACKED[kind], TRACK_TINT, getter(track, kind), setter(track, kind))
+            list[i].kind = kind
+        end
+        return list
+    end)
+    -- What the dots mean, from the right edge of the title.
+    local legend = {}
+    for i, value in ipairs({ "never", "grey", "red" }) do
+        local text, dot = C.Label(f, 11, COLORS.soft, "TRACK_" .. value), C.Dot(f, value == "never")
         text:SetJustifyH("RIGHT")
         dot:Draw(8, TRACK_TINT[value], COLORS.ground)
-        legend[i] = { text = text, dot = dot }
+        legend[i] = { text = text, disc = dot.disc }
     end
-    for _, kind in ipairs(ns.TRACK_ORDER) do cards[#cards + 1] = trackCard(f, kind) end
     page:Add(function()
         local x = 0
         for _, one in ipairs(legend) do
             one.text:ClearAllPoints()
             one.text:SetPoint("TOPRIGHT", f, "TOPRIGHT", x, -3)
             x = x - C.TextWidth(one.text, 11) - 6
-            one.dot.disc:ClearAllPoints()
-            one.dot.disc:SetPoint("RIGHT", f, "TOPRIGHT", x, -9.5)
+            one.disc:ClearAllPoints()
+            one.disc:SetPoint("RIGHT", f, "TOPRIGHT", x, -9.5)
             x = x - 8 - 12
-        end
-        -- The cards of what the player can cast share the width.
-        local list, gap = {}, 8
-        for _, card in ipairs(cards) do
-            local sample = ns.modules.group.Sample(card.kind)
-            card:SetShown(sample ~= nil)
-            if sample then
-                card.icon:SetSpell(sample.spell)
-                list[#list + 1] = card
-            end
-        end
-        local width = (SIDE - (#list - 1) * gap) / math.max(1, #list)
-        for i, card in ipairs(list) do
-            card:SetSize(width, TRACK_CARD)
-            card:ClearAllPoints()
-            card:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (width + gap), -TRACK_TOP)
-            card.name:SetWidth(width - 4)
-            card.Refresh()
         end
     end)
     return f
-end
-local function anyTracked()
-    for _, kind in ipairs(ns.TRACK_ORDER) do if ns.modules.group.Sample(kind) then return true end end
-    return false
 end
 
 local function buildPart(parent, key)
@@ -671,24 +816,32 @@ local function buildPart(parent, key)
     end
 
     if key == "mana" then
-        column:Add(C.Stepper(page, frame, SIDE, function() return L.RESERVE end,
-            function() return tonumber(ns.db.reserve) or 0 end, function(v) ns.db.reserve = v apply() end, 0, 10,
-            function(v) return v > 0 and tostring(v) or L.NONE end), 14)
-        local help = note(frame, SIDE, "RESERVE_HELP")
-        column:Add(help, 6, help.Fit)
+        column:Add(partCards(page, frame, key, function(block)
+            local function reserve() return tonumber(ns.db.reserve) or 0 end
+            return C.StepperCard(block, { key = "CARD_reserve", tip = "RESERVE_HELP",
+                art = manaArt({ marks = { { at = function() return math.min(0.9, reserve() * 0.09) end, color = GOLD } } }) },
+                reserve, function(v) ns.db.reserve = v apply() end, 0, 10, function(v) return v > 0 and tostring(v) or L.NONE end)
+        end), 16)
     end
 
     if key == "prep" then
         -- Blessing and aura: here only without the panel, which shows them.
         local function alone() return not ns.db.modules.group end
-        column:Add(heading(frame, "PREP_WHAT"), 16, nil, alone)
         local function prep() return ns.db.prep end
-        for _, kind in ipairs({ "blessing", "aura" }) do
-            column:Add(C.SwitchLine(page, frame, SIDE, "PREP_" .. kind, getter(prep, kind), setter(prep, kind)), 6, nil, alone)
+        -- As the marker beside the HUD.
+        local function marker(icon)
+            icon:SetBorderColor(1, 0.2, 0.18, 1)
+            icon.icon:SetVertexColor(1, 0.72, 0.70)
         end
-        column:Add(C.SwitchLine(page, frame, SIDE, "REMINDER_fury", function() return ns.db.track.fury == "red" end,
-            function(v) ns.db.track.fury = v and "red" or "grey" apply() end), 6, nil,
-            function() return alone() and ns.KnownSpell("righteousFury") ~= nil end)
+        column:Add(C.Cards(page, frame, SIDE, "PREP_WHAT", function(block)
+            local function card(kind, fallback, get, set, offered)
+                return C.SwitchCard(block, { key = "REMINDER_" .. kind, tip = "PREP_" .. kind, art = iconArt(sampleOf(kind, fallback), marker), offered = offered }, get, set)
+            end
+            return { card("blessing", "blessingOfMight", getter(prep, "blessing"), setter(prep, "blessing")),
+                card("aura", "devotionAura", getter(prep, "aura"), setter(prep, "aura")),
+                card("fury", "righteousFury", function() return ns.db.track.fury == "red" end,
+                    function(v) ns.db.track.fury = v and "red" or "grey" apply() end, function() return knows("righteousFury") end) }
+        end), 16, nil, alone)
         local panel = note(frame, SIDE, "PREP_PANEL")
         column:Add(panel, 12, panel.Fit, function() return ns.db.modules.group end)
         column:Add(heading(frame, "OILS"), 16)
@@ -699,8 +852,19 @@ local function buildPart(parent, key)
     end
 
     if key == "group" then
-        column:Add(trackBlock(page, frame), 16, nil, anyTracked)
+        local follow = trackBlock(page, frame)
+        column:Add(follow, 16, nil, follow.Any)
+        -- The part of a fight has its own page, and is not drawn at rest.
+        column:Add(partCards(page, frame, key, nil, function(block)
+            return C.LinkCard(block, { key = "PART_cleanse", tip = "DESC_cleanse", offered = function() return ns.modules.cleanse.Spell() ~= nil end,
+                art = iconArt(function() return ns.modules.cleanse.Spell() or spellOf("cleanse") end) }, "CARD_open", function()
+                shown.state = "combat"
+                selectPart("cleanse")
+            end)
+        end), 16)
     end
+
+    if key == "seal" or key == "castbar" then column:Add(partCards(page, frame, key), 16) end
 
     if key == "seal" then
         local function echoes() return (ns.talents.unsealedWrath or 0) > 0 end
@@ -714,6 +878,8 @@ local function buildPart(parent, key)
     if key == "threat" then
         local help = note(frame, SIDE, "THREAT_HELP")
         column:Add(help, 14, help.Fit)
+        local cards = partCards(page, frame, key)
+        column:Add(cards, 16, nil, cards.Any)
     end
 
     if key == "trinket" then
@@ -724,8 +890,7 @@ local function buildPart(parent, key)
             ns.trinkets.ForgetSkipped()
             apply()
         end), 10, nil, ns.trinkets.AnySkipped)
-        column:Add(heading(frame, "TRINKET_PLACE"), 18)
-        column:Add(C.Segments(page, frame, SIDE, { { "first", "TRINKET_first" }, { "last", "TRINKET_last" }, { "free", "TRINKET_free" } },
+        column:Add(pictures(page, frame, "PLACE", TRINKET_PLACES,
             function()
                 if ns.ReminderPlace("trinket") then return "free" end
                 return ns.ReminderOrder()[1] == "trinket" and "first" or "last"
@@ -738,10 +903,7 @@ local function buildPart(parent, key)
                     local front = order[1] == "trinket" and order[2] or order[1]
                     ns.PutReminder("trinket", where == "first" and front or nil)
                 end
-                apply()
-            end), 8)
-        local help = note(frame, SIDE, "TRINKET_MOVE")
-        column:Add(help, 8, help.Fit)
+            end, "TRINKET_MOVE"), 18)
         column:Add(C.Slider(page, frame, SIDE, 96, "SIZE", 16, 56, 1,
             function()
                 local place = ns.ReminderPlace("trinket")
@@ -753,14 +915,19 @@ local function buildPart(parent, key)
             end, "%d"), 14, nil, function() return ns.ReminderPlace("trinket") ~= nil end)
     end
 
+    if ICON_PARTS[key] then column:Add(iconBlock(page, frame, key), 16) end
+    if key == "main" or key == "util" or key == "tiles" then
+        local cards = partCards(page, frame, key)
+        column:Add(cards, 16, nil, cards.Any)
+    end
+
+    -- Set once, and then left alone: at the end.
     if key == "main" or key == "util" or key == "items" or key == "prep" or key == "group" or key == "cleanse" then
         column:Add(placeBlock(page, frame, key), 16)
-        local help = note(frame, SIDE, key == "prep" and "REMINDERS_MOVE" or key == "group" and "GROUP_MOVE" or "PLACE_HELP")
         if key == "cleanse" then
             local stack = note(frame, SIDE, "CLEANSE_PLACE")
             column:Add(stack, 8, stack.Fit, function() return ns.RowLayout(key).mode == "stack" end)
         end
-        column:Add(help, 8, help.Fit, function() return key == "prep" or key == "group" or ns.RowLayout(key).mode ~= "stack" end)
         column:Add(C.Stepper(page, frame, SIDE,
             function() return ns.RowLayout(key).mode == "column" and L.PER_COLUMN or L.PER_LINE end,
             function() return tonumber(ns.RowLayout(key).perLine) or 0 end,
@@ -774,14 +941,6 @@ local function buildPart(parent, key)
             function(side) ns.SetGrowth(key, side) apply() end), 8, nil, apart)
     end
 
-    if key == "group" then
-        -- The part of a fight has its own page, and is not drawn at rest.
-        column:Add(C.Button(frame, 260, 28, "CLEANSE_OPEN", "plain", function()
-            shown.state = "combat"
-            selectPart("cleanse")
-        end), 14, nil, function() return ns.modules.cleanse.Spell() ~= nil end)
-    end
-
     if key == "prep" then
         column:Add(C.Button(frame, 260, 28, "REMINDERS_GATHER", "plain", function()
             for _, kind in ipairs(PREP) do ns.SetPlace("reminder:" .. kind, nil) end
@@ -792,26 +951,12 @@ local function buildPart(parent, key)
         end)
     end
 
-    if ICON_PARTS[key] then column:Add(iconBlock(page, frame, key), 16) end
-
     if key == "free" then
         column:Add(C.Button(frame, 220, 28, "FREE_RESET", "plain", function()
             for _, item in ipairs(ns.Edit.RowItems("free")) do ns.SetPlace(item.itemID, nil) end
             shown.picked = nil
             apply()
         end), 10)
-    end
-
-    for _, group in ipairs(PART_SWITCHES[key] or {}) do
-        column:Add(heading(frame, group[1]), 16, nil, function()
-            for i = 2, #group do if offered(group[i]) then return true end end
-            return false
-        end)
-        for i = 2, #group do
-            local entry = group[i]
-            column:Add(C.SwitchLine(page, frame, SIDE, entry[1], getter(entry[2], entry[3]), setter(entry[2], entry[3])),
-                i == 2 and 8 or 5, nil, function() return offered(entry) end)
-        end
     end
     return { frame = frame, page = page, column = column }
 end
