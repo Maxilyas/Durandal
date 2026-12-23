@@ -31,6 +31,7 @@ UI.COLORS = {
     warn = { 1.0, 0.62, 0.15 },
     noPower = { 0.35, 0.50, 1.0 },
     range = { 1.0, 0.22, 0.20 },
+    blocked = { 0.80, 0.14, 0.12 },      -- Forbearance: the edge the game gives such an effect
 }
 
 ---------------------------------------------------------------------------

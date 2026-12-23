@@ -85,6 +85,7 @@ local enUS = {
     GLOW_missing = "When I have no Seal in combat",
     GLOW_expiring = "5 seconds before the end of the Seal",
     GLOW_interrupt = "Light up Hammer of Justice when the target casts",
+    FORBEARANCE = "Time left on Forbearance, on the spells it blocks",
     SOUND_interrupt = "With a sound too, when Hammer of Justice is ready",
     
     
@@ -245,6 +246,7 @@ local frFR = {
     GLOW_missing = "Quand je n'ai pas de Sceau en combat",
     GLOW_expiring = "5 secondes avant la fin du Sceau",
     GLOW_interrupt = "Allumer Marteau de la justice quand la cible incante",
+    FORBEARANCE = "Temps de Longanimité sur les sorts qu'elle bloque",
     SOUND_interrupt = "Avec un son aussi, quand Marteau de la justice est prêt",
     
     

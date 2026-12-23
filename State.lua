@@ -106,6 +106,55 @@ local function onCast(key)
 end
 
 ---------------------------------------------------------------------------
+-- Forbearance on the player: counted from the casts that leave it, and
+-- corrected whenever the game shows it. In a fight the one left by another
+-- paladin's Blessing of Protection is not known.
+---------------------------------------------------------------------------
+local sent = {}                    -- the last spell sent, and the name of who it is for
+
+-- Would a spell for an ally go to the player: no ally as target (nobody, an
+-- enemy, its corpse), or the player there. nil when the game hides it.
+local function goesToPlayer()
+    if not state.hasTarget or Bool(Call(UnitCanAssist, "player", "target")) == false then return true end
+    return Bool(Call(UnitIsUnit, "target", "player"))
+end
+
+local function leaveForbearance(key, id)
+    local on = ns.FORBEARANCE.spells[key]
+    if not on then return end
+    if on == "ally" then
+        -- The game names who receives the spell; hidden, the target tells.
+        local name, own = sent.id == id and sent.name, ns.Plain(Call(UnitName, "player"))
+        local mine
+        if name and own then mine = name == own else mine = goesToPlayer() end
+        if not mine then return end
+    end
+    startTimer("forbearance", ns.FORBEARANCE.time(ns.talents))
+end
+
+local function readForbearance()
+    local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    if not get then return end
+    local aura = Call(get, ns.FORBEARANCE.id)
+    if IsSecret(aura) then return end
+    local ends, duration
+    if type(aura) == "table" then ends, duration = Num(aura.expirationTime), Num(aura.duration) end
+    local t = timers.forbearance
+    if ends and duration and duration > 0 then
+        if not t or math.abs(t.start + t.dur - ends) > 0.3 then timers.forbearance = { start = ends - duration, dur = duration } end
+    elseif aura == nil and t and not ns.Restriction() and GetTime() - t.start > 1 then
+        clearTimer("forbearance")            -- the effect comes a moment after the cast
+    end
+end
+
+-- Forbearance on this spell: seconds left, start, duration (0 when it can be cast).
+function ns.ForbearanceLeft(key)
+    local on = ns.FORBEARANCE.spells[key]
+    if not on or (on == "ally" and goesToPlayer() ~= true) then return 0 end
+    return ns.TimerLeft("forbearance")
+end
+
+---------------------------------------------------------------------------
 -- The player's own effects on someone: { [spell key] = seconds left, or true
 -- without an end }, or false when the game hides them. An effect from another
 -- paladin is not one: the game then names another caster, or none at all.
@@ -215,6 +264,10 @@ end
 -- Events
 ---------------------------------------------------------------------------
 ns.Listen("INIT", function()
+    ns.OnUnit("UNIT_SPELLCAST_SENT", "player", function(_, name, _, spellID)
+        name = ns.Plain(name)
+        sent.id, sent.name = Num(spellID), type(name) == "string" and name ~= "" and name or nil
+    end)
     ns.OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, spellID)
         local id = Num(spellID)
         if not id then return end
@@ -224,6 +277,7 @@ ns.Listen("INIT", function()
             local def = ns.SPELLS[key]
             if def and def.seal then setSeal(key, GetTime(), ns.SEAL_TIME) end
             onCast(key)
+            leaveForbearance(key, id)
             ns.Fire("CAST", key, id)
         end
     end)
@@ -240,7 +294,10 @@ ns.On("PLAYER_TARGET_CHANGED", function()
     updateTarget()
     ns.Fire("TARGET")
 end)
-ns.On("PLAYER_DEAD", function() setSeal(nil) end)
+ns.On("PLAYER_DEAD", function()
+    setSeal(nil)
+    clearTimer("forbearance")
+end)
 
 ns.Listen("COMBAT", function(inCombat)
     state.combat = inCombat
@@ -267,4 +324,5 @@ ns.Every(0.5, "seal", function()
     readSeal()
     ns.SealLeft()                -- notices the end of one
 end)
+ns.Every(0.5, "forbearance", readForbearance)
 ns.Every(0.5, "mounted", updateMounted)

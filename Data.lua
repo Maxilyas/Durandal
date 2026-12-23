@@ -124,6 +124,11 @@ ns.PALADIN_AURAS = { "devotionAura", "retributionAura", "concentrationAura", "sh
 
 -- Stops the target's cast (a stun).
 ns.INTERRUPT = "hammerOfJustice"
+-- Forbearance (its effect id): who has it cannot receive these spells, and each
+-- of them leaves it. On the paladin, or for "ally" on who receives the spell.
+ns.FORBEARANCE = { id = 25771,
+    time = function(T) return 60 - 5 * (T.sacredDuty or 0) end,
+    spells = { divineShield = "player", divineProtection = "player", templarsBulwark = "player", blessingOfProtection = "ally" } }
 -- They taunt while Seal of Fury is up.
 ns.TAUNTS = { judgement = true, swiftJudgement = true }
 -- On-use trinkets: one icon per trinket slot, shown while the item worn
@@ -230,7 +235,6 @@ aura("blessingOfFreedom", { unit = "player", ids = { 1044 }, flow = "buffs" })
 aura("ironCreed", { unit = "player", ids = { 1311033 }, flow = "buffs", talent = "ironCreed" })
 aura("shieldsworn", { unit = "player", ids = { 1328551 }, flow = "buffs", talent = "shieldsworn" })
 aura("stoneform", { unit = "player", ids = { 20594 }, cast = "stoneform", dur = 8, flow = "buffs" })
-aura("forbearance", { unit = "player", ids = { 25771 }, flow = "buffs" })
 
 -- Crowd control on the target (flow row)
 aura("hammerOfJustice", { unit = "target", ids = { 853, 5588, 5589, 10308 }, cast = "hammerOfJustice", dur = 6, flow = "cc" })
