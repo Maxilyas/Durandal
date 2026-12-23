@@ -10,3 +10,6 @@ manual-changelog:
 ignore:
   - tests
   - VERSION
+  - RELEASING.md
+  - README.fr.md
+  - publication

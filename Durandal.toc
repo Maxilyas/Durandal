@@ -5,6 +5,7 @@
 ## Author: Maxilyas
 ## Version: @project-version@
 ## X-License: MIT
+## X-Website: https://github.com/Maxilyas/Durandal
 ## IconTexture: Interface\Icons\Spell_Holy_HolyBolt
 ## Category: Combat
 ## Category-frFR: Combat
