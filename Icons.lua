@@ -195,6 +195,15 @@ function ns.SpellReady(key)
     return cooldownState(key, id, ns.SPELLS[key]) == "ready"
 end
 
+-- Can the target's cast be stopped right now: Hammer of Justice is ready and
+-- the target close enough. A range that the game hides counts as close.
+function ns.CanInterrupt()
+    if not ns.SpellReady(ns.INTERRUPT) then return false end
+    if not (C_Spell and C_Spell.IsSpellInRange) then return true end
+    local reach = Call(C_Spell.IsSpellInRange, ns.KnownSpell(ns.INTERRUPT), "target")
+    return ns.IsSecret(reach) or reach ~= false
+end
+
 local function feedSweep(icon, id, state, start, duration)
     local cd = icon.cd
     if state ~= "cooling" then
@@ -311,7 +320,7 @@ local function updateIcon(icon, force)
     end
     if key == ns.INTERRUPT then
         local state = ns.state
-        updateInterrupt(icon, ns.db.glow.interrupt and cdState == "ready" and state.targetCasting and state.hostile)
+        updateInterrupt(icon, ns.db.glow.interrupt and state.targetCasting and state.hostile and ns.CanInterrupt())
     end
     local on, gr, gg, gb = glowFor(key, cdState, usable, look)
     if on then

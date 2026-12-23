@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Hammer of Justice only lights up during the target's cast when that target is within reach. The colour of the cast bar and the sound follow the same rule: red means that you can stop it now.
+
 ## 0.2.4
 
 - With the auras and blessings kept on screen in a fight, the mouse over one of them lists the others, as out of combat: another blessing for that ally, another aura, someone else for Oath of Light. One click gives it. The lists are made ready before the fight, and the game itself opens them: someone who joins during a fight has theirs after it.
