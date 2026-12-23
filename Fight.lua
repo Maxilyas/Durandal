@@ -212,7 +212,7 @@ function fight:Place()
     local group, grid = ns.modules.group, ns.modules.group.grid
     local ready = ns.GameAuraReady()
     self.enabled = ns.db.modules.group and ns.db.groupCombat and grid ~= nil and (ready or self.made) and true or false
-    local left, top = group.frame:GetLeft(), group.frame:GetTop()
+    local left, top = group.KeptLeft(), group.frame:GetTop()
     local middle, high = ns.root:GetCenter(), ns.root:GetTop()
     if not (left and top and middle and high) then self.enabled = false end
     if self.enabled then
