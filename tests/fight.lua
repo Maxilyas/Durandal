@@ -179,6 +179,42 @@ M.party = {} M.fire("GROUP_ROSTER_UPDATE") ns.RequestRebuild() M.advance(1.2)
 M.setCombat(true)
 check("alone: only the player's lines", cells.player.art.__alpha == 1 and cells.party1.art.__alpha == 0 and not cells.party1.button:IsShown() and cleanse.cells.party1.art.__alpha == 0)
 M.setCombat(false)
+
+-- Seen in game: a row that grows to the left, moved with the mouse. It is drawn
+-- with a full group then, much wider than what the fight keeps.
+local function apart()                          -- how far the fight's lines are from those at rest
+    M.setCombat(false) M.advance(1.2)
+    local rest = {}
+    for _, line in ipairs(group.LINES) do if group.marks[line]:IsShown() then rest[line] = { group.marks[line]:GetCenter() } end end
+    M.setCombat(true) M.advance(0.2)
+    local far = 0
+    for line, at in pairs(rest) do
+        local x, y = cells[line]:GetCenter()
+        far = math.max(far, math.abs(x - at[1]), math.abs(y - at[2]))
+        local button = cells[line].button
+        if button and button:IsShown() then far = math.max(far, math.abs(button:GetCenter() - x)) end
+    end
+    far = math.max(far, math.abs(cleanse.cells.player:GetCenter() - rest.player[1]))
+    M.setCombat(false) M.advance(0.2)
+    return math.floor(far + 0.5)
+end
+local names = ns.db.groupNames
+ns.db.groupNames = false                        -- the buttons are then as wide as the icons
+for _, grow in ipairs({ "left", "right" }) do
+    ns.db.rowLayout.group = { mode = "row", x = -150, y = -20, grow = grow } ns.RequestRebuild() M.advance(1.2)
+    check("grows to the " .. grow .. ": in place in the fight", apart() == 0, apart())
+    ns.db.locked = false ns.Fire("LOCK", false) M.advance(0.1) ns.RequestRebuild() M.advance(1.2)
+    ns.db.locked = true ns.Fire("LOCK", true)
+    check("after moving it: still in place", apart() == 0, apart())
+    M.player.dead = true M.advance(1.2) ns.RequestRebuild() M.advance(0.2) M.player.dead = false
+    check("after a layout while dead", apart() == 0, apart())
+    ns.db.locked = false ns.Fire("LOCK", false) ns.RequestRebuild() M.advance(1.2)
+    M.setCombat(true) M.advance(0.2) local inFight = cells.player:GetCenter() M.setCombat(false)
+    ns.db.locked = true ns.Fire("LOCK", true) M.advance(1.2)
+    check("a fight that starts while it is being moved", math.abs(inFight - group.marks.player:GetCenter()) < 1, inFight - group.marks.player:GetCenter())
+end
+ns.db.groupNames = names
+ns.db.rowLayout.group = { mode = "stack" } ns.RequestRebuild() M.advance(1.2)
 ns.db.modules.cleanse = false ns.RequestRebuild() M.advance(1.2)
 check("without cleansing: no room lost", near(group.frame:GetWidth(), narrow))
 M.setCombat(true) M.advance(1)

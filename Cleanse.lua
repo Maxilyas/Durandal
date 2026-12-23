@@ -170,7 +170,7 @@ function cleanse:Place()
         frame:SetPoint(grid.toLeft and "TOPRIGHT" or "TOPLEFT", ns.root, "TOP", x, y)
     else
         frame:SetSize(1, 1)
-        local x = left
+        local x = self.beside and group.KeptLeft() or left
         if grid.toLeft and not self.beside then x = right - width end
         frame:SetPoint("TOPLEFT", ns.root, "TOP", x - middle, top - high)
     end

@@ -39,6 +39,7 @@ C'est le cœur de l'addon. À relire avant toute nouveauté.
 - **Une liste au survol en combat** s'ouvre par les gestionnaires sécurisés du jeu (`SecureHandlerWrapScript`, `RegisterAutoHide`).
 - **La bénédiction ou l'aura d'un autre paladin** hors du groupe n'a pas de lanceur : ne compter que `sourceUnit == "player"`.
 - **Un personnage a un nom de famille.** `UnitName` rend le prénom et le nom séparément, mais le jeu écrit « Prénom Nom » dans `UNIT_SPELLCAST_SENT`. Ne jamais comparer les deux directement (`named`, dans `State.lua`).
+- **La largeur du panneau des bénédictions change** : groupe complet d'exemples pendant « Déplacer à la souris », rien quand le joueur est mort. Ce qui se place par rapport à lui passe par `group.KeptLeft()`, jamais par son bord gauche du moment.
 - Un changement de disposition demandé en combat attend la fin du combat (`ns.RequestRebuild`).
 - En champ de bataille, tout reste caché pendant tout le match, même hors combat.
 

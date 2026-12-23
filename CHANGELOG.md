@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- With the auras and blessings kept on screen in a fight, a panel that grows to the left moved aside during fights once it had been moved with the mouse, until the next /reload. It stays in its place.
+
 ## 1.6.2
 
 - Righteous Fury is no longer red when it is missing, for anyone, tanks included: it is grey. To be warned in red again: `/durandal`, click the blessings panel, then its card under "What to follow". If you had chosen "Always" or "Never", nothing changes for you.

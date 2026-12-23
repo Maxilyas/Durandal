@@ -377,12 +377,20 @@ function update()
     Click.CoverAll()
     if keep then
         local same = shape == group.shape
-        group.last, group.shape = keep, shape
+        group.last, group.shape, group.lastWidth = keep, shape, f:GetWidth()
         ns.modules.fight:Follow(same)
         ns.modules.cleanse:Follow(same)
     end
 end
 group.Update = function() update() end
+
+-- The left edge of the lines kept for a fight (group.last). The panel can have
+-- another width when this is asked: a full group of examples while it is moved,
+-- nothing for the dead. Growing to the left, only its right edge stays in place.
+function group.KeptLeft()
+    local right = group.byRight and group.lastWidth and group.frame:GetRight()
+    return right and right - group.lastWidth or group.frame:GetLeft()
+end
 group.UNITS, group.GAP, group.LOW = UNITS, GAP, LOW
 group.ClassOf, group.ClassColor, group.WriteName, group.LINES = classOf, classColor, writeName, LINES
 
@@ -431,8 +439,10 @@ function group:Place(_, anchor)
     self.detached = layout.mode == "row" or layout.mode == "column"
     local f = self.frame
     f:ClearAllPoints()
+    self.byRight = false
     if self.detached and type(layout.x) == "number" and type(layout.y) == "number" then
-        f:SetPoint(ns.GrowsLeft("group") and "TOPRIGHT" or "TOPLEFT", ns.root, "TOP", layout.x, layout.y)
+        self.byRight = ns.GrowsLeft("group")
+        f:SetPoint(self.byRight and "TOPRIGHT" or "TOPLEFT", ns.root, "TOP", layout.x, layout.y)
     else
         f:SetPoint("TOPLEFT", anchor or ns.root, "RIGHT", 8, size / 2)
     end
