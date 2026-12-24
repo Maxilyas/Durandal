@@ -130,6 +130,74 @@ for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "ma
         end
     end)())
 end
+-- The list under the drawing: every part, whatever is drawn
+local function chip(key) return find(function(f) return rawget(f, "opens") == key end) end
+do
+    local texts, wrong = {}, nil
+    for _, key in ipairs({ "castbar", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket", "group", "cleanse" }) do
+        local button = chip(key)
+        press(button, "in the list: " .. key)
+        local open = false
+        for _, f in ipairs(M.frames) do open = open or f.__kind == "FontString" and f.__text == ns.L["DESC_" .. key] and visible(f) end
+        if not (open and part(key) and part(key).mark:IsShown()) then wrong = key end
+        if button and texts[textOf(button)] then wrong = "twice: " .. textOf(button) end
+        if button then texts[textOf(button)] = true end
+    end
+    check("the list opens every part", wrong == nil, wrong)
+    check("no aggro for who is not a tank, no free icon without one", chip("threat") == nil and chip("free") == nil)
+    ns.db.modules.swing = false ns.RequestRebuild() M.advance(0.1)
+    press(chip("swing"), "a part switched off")
+    check("even switched off", part("swing").mark:IsShown() and visible(chip("swing")))
+    ns.db.modules.swing = true ns.RequestRebuild() M.advance(0.1)
+end
+-- The drawing goes to the moment a part is there, then comes back
+local function moment(value) return find(function(f) return rawget(f, "value") == value end) end
+do
+    local function drawnIn(state)
+        local frame = part("mana").text.__text
+        return state == "rest" and frame == part("mana").text.__text and part("seal").text.__text == ns.L.NO_SEAL
+            or state == "combat" and part("seal").text.__text ~= ns.L.NO_SEAL
+    end
+    press(moment("combat"), "in combat")
+    press(chip("prep"), "the reminders")
+    check("the reminders open: at rest", drawnIn("rest"))
+    press(chip("castbar"), "the target's cast")
+    check("the target's cast: in a fight", drawnIn("combat"))
+    press(moment("rest"), "at rest")
+    check("the player's own choice counts", drawnIn("rest"))
+    press(chip("castbar"), "the same") press(chip("main"), "rotation")
+    check("another part: the state chosen", drawnIn("rest"))
+    press(moment("combat"), "in combat")
+
+    -- The target's cast dropped over the reminders: each in its own moment
+    ns.db.rowLayout.prep = { mode = "row", x = -200, y = 150 }
+    ns.db.rowLayout.castbar = { mode = "column", x = -190, y = 145 }
+    ns.RequestRebuild() M.advance(0.1)
+    local function reminders()
+        for _, one in ipairs(part("prep") and part("prep").icons or {}) do if visible(one) then return true end end
+        return false
+    end
+    check("in a fight: the target's cast, not what it covers", part("castbar") ~= nil and not reminders())
+    press(moment("rest"), "at rest")
+    check("at rest: the reminders, not the target's cast", part("castbar") == nil and reminders())
+    press(chip("castbar"), "the covered one")
+    check("opened from the list: drawn all the same", part("castbar") ~= nil and not reminders())
+    press(chip("main"), "rotation")
+    ns.db.rowLayout.castbar.y = 220
+    ns.RequestRebuild() M.advance(0.1)
+    check("away from each other: both, at any moment", part("castbar") ~= nil and reminders())
+    press(moment("combat"), "in combat")
+    ns.db.rowLayout.castbar, ns.db.rowLayout.prep = { mode = "stack" }, { mode = "stack" }
+    ns.RequestRebuild() M.advance(0.1)
+
+    -- Its place, from its page
+    press(chip("castbar"), "the target's cast")
+    press(find(function(f) return rawget(f, "mode") == "column" end), "on its own")
+    local px, py = ns.BlockPlace("castbar")
+    check("on its own: it starts from where it is", px ~= nil and math.abs(px + ns.db.width / 2 - 14) <= 1 and math.abs(py - 17) <= 1, tostring(px) .. " " .. tostring(py))
+    press(find(function(f) return rawget(f, "mode") == "stack" end), "above the HUD")
+    check("and back above the HUD", ns.BlockPlace("castbar") == nil)
+end
 -- The trinket to change: a part of its own, wherever it is, even with no trinket at all
 local function spot(key) return M.rect(part(key)) end
 local function choose(value) press(find(function(f) return rawget(f, "mode") == value end), value) end
@@ -509,7 +577,7 @@ local function touchAll()
         local f = M.frames[index]
         if inside(f, DurandalOptions) and visible(f) then
             local before = copy(ns.db)
-            if f.__kind == "Button" and f.__scripts.OnClick and not rawget(f, "mark") and rawget(f, "value") ~= "hud"
+            if f.__kind == "Button" and f.__scripts.OnClick and not rawget(f, "mark") and not rawget(f, "opens") and rawget(f, "value") ~= "hud"
                 and rawget(f, "value") ~= "look" and rawget(f, "value") ~= "more" then
                 local text = textOf(f)
                 if text ~= "X" and text ~= ns.L.MODELS_OPEN and text ~= ns.L.RESET and text ~= ns.L.RESET_POS then

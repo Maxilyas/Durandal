@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.5
+
+- The Appearance page is made of cards too. The colours, the opacity at rest and in a fight, when the HUD shows, the countdown and the key bindings are each shown on a little HUD with your own spells. Everything fits without scrolling. No setting changes.
+- A list of all the parts under the drawing of `/durandal`: any of them opens in one click, even switched off or covered by another one. A part opens in the moment it is there: the reminders at rest, the target's cast in a fight.
+- The target's cast and the aggro line can be moved: "Move with the mouse", then drag them, or their page in `/durandal`. Wheel: size. Right-click: back above the HUD, where they stay unless you move them.
+- While moving with the mouse, the handles of blocks at the same place no longer cover each other.
+- The drawing no longer piles up what is never there together: the target's cast, the aggro and cleansing are for fights, the reminders and the blessings for the time between them. At the same place, only those of the moment you look at are drawn.
+
 ## 1.6.4
 
 - A blessing clicked for an ally who is out of range, dead or offline no longer goes on you: nothing is cast, and the game's "Out of range" message says why. The same for the lists, Oath of Light and cleansing, in a fight or not. The game did it by itself, with its "Auto Self Cast" option.

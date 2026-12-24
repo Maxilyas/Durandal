@@ -87,6 +87,15 @@ local function write(text, form, value)
 end
 local function draw()
     local f = threat.frame
+    -- Being moved: something to take hold of.
+    if threat.enabled and ns.Edit.IsActive() then
+        f:SetAlpha(1)
+        f.border:SetColor(LOST[1], LOST[2], LOST[3])
+        f.text:SetTextColor(LOST[1], LOST[2], LOST[3])
+        f.text:SetText(L.PART_threat)
+        f.more:SetText("")
+        return
+    end
     local shown = threat.enabled and (now.loose or now.fragile or now.others > 0)
     f:SetAlpha(shown and 1 or 0)
     threat.shown = shown and true or false
@@ -147,14 +156,15 @@ ns.Listen("INIT", function()
     end)
 end)
 
--- Above the target's cast: takes no room in the stack.
+-- Above the target's cast, or where it was dropped: takes no room in the stack.
 function threat:Place(width)
     local db, f = ns.db, self.frame
     self.enabled = db.modules.threat and threat.For()
     local height = db.sizes.threat
     f:ClearAllPoints()
     f:SetSize(width, height)
-    f:SetPoint("BOTTOM", ns.root, "TOP", 0, 5 + (db.modules.castbar and db.sizes.castbar + 4 or 0))
+    local x, y = ns.BlockPlace("threat")
+    if x then f:SetPoint("TOPLEFT", ns.root, "TOP", x, y) else f:SetPoint("BOTTOM", ns.root, "TOP", 0, ns.BlocksAbove("threat")) end
     UI.SetFont(f.text, math.max(8, math.floor(height * 0.75)))
     UI.SetFont(f.more, math.max(8, math.floor(height * 0.75)))
     readGroup()

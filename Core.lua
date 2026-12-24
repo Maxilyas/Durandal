@@ -260,7 +260,8 @@ ns.defaults = {
     -- detached as a "row" or a "column" whose top-left corner sits at x, y
     -- from the HUD's top centre (nil until first moved: beside the HUD).
     -- perLine: icons per line, or per column (0 = automatic).
-    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" }, group = { mode = "stack" }, cleanse = { mode = "stack" } },
+    rowLayout = { main = { mode = "stack" }, util = { mode = "stack" }, items = { mode = "stack" }, prep = { mode = "stack" }, group = { mode = "stack" }, cleanse = { mode = "stack" },
+        castbar = { mode = "stack" }, threat = { mode = "stack" } },
     manaText = true,
     manaCost = true,            -- mark the cost of the main attack
     manaCast = true,            -- show what the spell being cast will take

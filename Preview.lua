@@ -574,6 +574,34 @@ local function shorten(low, high, from, to, share)
     return low
 end
 
+-- Some parts are for fights, others for the time between them: a player may well
+-- put them at the same place. Where they cover each other, only those of the
+-- moment drawn are, or the one whose settings are open. Draws what is at its
+-- usual place, returns the others.
+local MOMENT = { castbar = "fight", threat = "fight", cleanse = "fight", prep = "rest", trinket = "rest" }
+function PreviewMixin:Sort(apart)
+    local view = self.view
+    local now = MOMENT[view.selected] or view.selected == "group" and "rest" or (view.state == "combat" or view.calm) and "fight" or "rest"
+    local left = {}
+    for _, one in ipairs(apart) do
+        local covered = false
+        if one.when and one.when ~= now then
+            for _, other in ipairs(apart) do
+                covered = covered or other.when == now and between(one.x, one.x + one.w, other.x, other.x + other.w) < 0
+                    and between(one.y - one.h, one.y, other.y - other.h, other.y) < 0
+            end
+        end
+        if covered then
+            for _, icon in ipairs(one.icons or {}) do icon:Hide() end
+        elseif one.usual then
+            one.place(one.x, one.y)
+        else
+            left[#left + 1] = one
+        end
+    end
+    return left
+end
+
 -- Returns true when distances had to be shortened.
 function PreviewMixin:Spread(apart, zoom)
     if #apart == 0 then return false end
@@ -701,20 +729,37 @@ function PreviewMixin:Draw(view)
         part.mark.border:SetColor(C.Accent())
     end
 
-    -- Above the HUD: the target's cast.
+    -- What stands beside the stack: { x, y (top-left corner, from the HUD's top
+    -- centre), w, h, place(x, y), when = "fight" or "rest" (nil: both), usual =
+    -- true at its usual place, icons = to hide if it is not drawn }.
+    local apart = {}
+
+    -- Above the HUD, or on its own: the target's cast. Its picture is on the left
+    -- of what its place says.
     if wanted("castbar") then
         local part, height = self:Part("castbar"), sizes.castbar
-        self:DrawCast(part, width, height)
-        self:Put(part, -width / 2, height + 5, width, height)
-        finish(part)
+        local x, y = nil, nil
+        if not view.modules then x, y = ns.BlockPlace("castbar") end
+        apart[#apart + 1] = { x = x and x - height - 2 or -width / 2, y = y or height + 5, w = width, h = height, when = "fight", usual = x == nil,
+            place = function(px, py)
+                self:DrawCast(part, width, height)
+                self:Put(part, px, py, width, height)
+                finish(part)
+            end }
     end
 
     -- Above it: the aggro. For a tank, or whoever asked for it.
     if wanted("threat") and ns.modules.threat.For() then
         local part, height = self:Part("threat"), sizes.threat
-        self:DrawThreat(part, height)
-        self:Put(part, -width / 2, height + 5 + (wanted("castbar") and sizes.castbar + 4 or 0), width, height)
-        finish(part)
+        local x, y = nil, nil
+        if not view.modules then x, y = ns.BlockPlace("threat") end
+        local under = wanted("castbar") and (view.modules or not ns.BlockPlace("castbar")) and sizes.castbar + 4 or 0
+        apart[#apart + 1] = { x = x or -width / 2, y = y or height + 5 + under, w = width, h = height, when = "fight", usual = x == nil,
+            place = function(px, py)
+                self:DrawThreat(part, height)
+                self:Put(part, px, py, width, height)
+                finish(part)
+            end }
     end
 
     -- The stack, as in Layout.lua.
@@ -788,7 +833,6 @@ function PreviewMixin:Draw(view)
 
     -- Left of the mana bar, or where they were moved: the reminders
     -- between fights. The trinket is a part of its own.
-    local apart = {}
     do
         local size, layout = sizes.prep, ns.RowLayout("prep")
         local resting = view.state ~= "combat" or view.calm
@@ -807,7 +851,7 @@ function PreviewMixin:Draw(view)
                 block[#block + 1] = { icon = b, part = part }
                 return
             end
-            apart[#apart + 1] = { x = place.x - own / 2, y = place.y + own / 2, w = own, h = own, place = function(px, py)
+            apart[#apart + 1] = { x = place.x - own / 2, y = place.y + own / 2, w = own, h = own, when = "rest", icons = { b }, place = function(px, py)
                 b:ClearAllPoints()
                 if key == "trinket" then
                     b:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
@@ -875,11 +919,11 @@ function PreviewMixin:Draw(view)
         if #block > 0 then
             -- The trinket may stand between two others.
             self:Part("trinket"):SetFrameLevel(self:Part("prep"):GetFrameLevel() + 6)
-            if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
-                apart[#apart + 1] = { x = layout.x - (toLeft and w or 0), y = layout.y, w = w, h = h, place = putBlock }
-            else
-                putBlock(-width / 2 - 8 - w, -(manaY or 0) - sizes.mana / 2 + size / 2)
-            end
+            local moved = layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number"
+            local icons = {}
+            for i, one in ipairs(block) do icons[i] = one.icon end
+            apart[#apart + 1] = { x = moved and layout.x - (toLeft and w or 0) or -width / 2 - 8 - w, y = moved and layout.y or -(manaY or 0) - sizes.mana / 2 + size / 2,
+                w = w, h = h, when = "rest", usual = not moved, icons = icons, place = putBlock }
         end
     end
 
@@ -927,16 +971,14 @@ function PreviewMixin:Draw(view)
         local x, y = cleansing.x, cleansing.y
         if type(x) == "number" and type(y) == "number" then x = x - (cleansing.grow == "left" and w or 0)
         else x, y = width / 2 + 8 + sizes.group + 16, -(manaY or 0) - sizes.mana / 2 + sizes.group / 2 end
-        apart[#apart + 1] = { x = x, y = y, w = w, h = h, place = function(px, py) self:Put(part, px, py, w, h) finish(part) end }
+        apart[#apart + 1] = { x = x, y = y, w = w, h = h, when = "fight", place = function(px, py) self:Put(part, px, py, w, h) finish(part) end }
     elseif with and not beside then
         local size, layout = sizes.group, ns.RowLayout("group")
         local part, w, h = drawCleansing(size, spots(layout, size))
-        local function put(px, py) self:Put(part, px, py, w, h) finish(part) end
-        if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
-            apart[#apart + 1] = { x = layout.x - (layout.grow == "left" and w or 0), y = layout.y, w = w, h = h, place = put }
-        else
-            put(width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2)
-        end
+        local moved = layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number"
+        apart[#apart + 1] = { x = moved and layout.x - (layout.grow == "left" and w or 0) or width / 2 + 8,
+            y = moved and layout.y or -(manaY or 0) - sizes.mana / 2 + size / 2, w = w, h = h, when = "fight", usual = not moved,
+            place = function(px, py) self:Put(part, px, py, w, h) finish(part) end }
     end
 
     -- Right of the mana bar, or where it was moved: the blessings panel, with
@@ -1012,22 +1054,17 @@ function PreviewMixin:Draw(view)
                 extra:SetFrameLevel(self:Part("group"):GetFrameLevel() + 6)
                 finish(extra)
             end
-            if layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number" then
-                apart[#apart + 1] = { x = layout.x - (toLeft and w or 0), y = layout.y, w = w, h = h, place = function(px, py)
+            local moved = layout.mode ~= "stack" and type(layout.x) == "number" and type(layout.y) == "number"
+            apart[#apart + 1] = { x = moved and layout.x - (toLeft and w or 0) or width / 2 + 8, y = moved and layout.y or -(manaY or 0) - sizes.mana / 2 + size / 2,
+                w = w, h = h, when = not (db.groupCombat or beside) and "rest" or nil, usual = not moved, icons = icons, place = function(px, py)
                     self:Put(part, px, py, w, h)
                     finish(part)
                     putExtra(px, py)
                 end }
-            else
-                self:Put(part, width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2, w, h)
-                finish(part)
-                putExtra(width / 2 + 8, -(manaY or 0) - sizes.mana / 2 + size / 2)
-            end
         end
     end
 
     -- What stands on its own: detached rows, and icons dropped anywhere.
-    -- entry: x, y (top-left corner from the HUD's top centre), w, h, place.
     for _, d in ipairs(detached) do
         local size, part = d.size, d.part
         local w, h = size, size
@@ -1078,7 +1115,7 @@ function PreviewMixin:Draw(view)
         end
     end
     local zoom = view.zoom or self.zoom
-    self.shortened = self:Spread(apart, zoom)
+    self.shortened = self:Spread(self:Sort(apart), zoom)
 
     -- Scale: everything drawn fits, and never larger than the zoom.
     local scale = self:Fit(self.box, zoom)

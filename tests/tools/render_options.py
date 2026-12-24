@@ -85,7 +85,8 @@ def lines_of(text, face, width, wrap):
 
 
 def draw(scene, target):
-    env = dict(os.environ)
+    face = font(100)
+    env = dict(os.environ, DURANDAL_WIDTHS=",".join("%.3f" % (face.getlength(chr(c)) / 100) for c in range(32, 127)))
     out = subprocess.run(["lua5.1", os.path.join(HERE, "render_options.lua"), os.path.dirname(HERE), ROOT, scene],
                          capture_output=True, text=True, env=env)
     if out.stderr.strip():

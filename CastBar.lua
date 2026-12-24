@@ -54,6 +54,19 @@ local function refresh()
     local f = castbar.frame
     if not f then return end
     local state = ns.state
+    -- Being moved: something to take hold of.
+    if castbar.enabled and ns.Edit.IsActive() then
+        manual = nil
+        f.text:SetText(ns.L.PART_castbar)
+        f.icon:SetTexture(ns.Plain(Call(C_Spell and C_Spell.GetSpellTexture, 133)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        f.dull:SetAlpha(0)
+        f.bar:SetMinMaxValues(0, 1)
+        f.bar:SetValue(0.62)
+        f:SetBarColor(1.0, 0.30, 0.24)
+        f.shownNow = true
+        f:SetAlpha(1)
+        return
+    end
     if not state.hostile then stop() return end
 
     local channel = false
@@ -154,7 +167,9 @@ ns.Listen("INIT", function()
     end)
 end)
 
--- Floats above the HUD: takes no room in the stack.
+castbar.Update = refresh
+
+-- Floats above the HUD, or where it was dropped: takes no room in the stack.
 function castbar:Place(width)
     local db = ns.db
     local f = self.frame
@@ -162,7 +177,9 @@ function castbar:Place(width)
     local height = db.sizes.castbar
     f:ClearAllPoints()
     f:SetSize(width - height - 2, height)
-    f:SetPoint("BOTTOMRIGHT", ns.root, "TOPRIGHT", 0, 5)
+    -- Its picture is on the left of the frame.
+    local x, y = ns.BlockPlace("castbar")
+    if x then f:SetPoint("TOPLEFT", ns.root, "TOP", x, y) else f:SetPoint("BOTTOMRIGHT", ns.root, "TOPRIGHT", 0, 5) end
     f.icon:ClearAllPoints()
     f.icon:SetSize(height, height)
     f.icon:SetPoint("RIGHT", f, "LEFT", -2, 0)

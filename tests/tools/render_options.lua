@@ -11,8 +11,15 @@ M.locale = os.getenv("DURANDAL_LOCALE") or "frFR"
 
 -- Records what the mock leaves out ------------------------------------------
 local impl = M.impl
-local function letters(text) local _, n = tostring(text or ""):gsub("[^\128-\191]", "") return n end
-local function widthOf(fs, text) return letters(text) * (fs.__size or 12) * 0.44 end
+-- The width of a text in the font it is drawn with: DURANDAL_WIDTHS has one number
+-- for each character from " " to "~", for a size of 1.
+local WIDTHS = {}
+for one in (os.getenv("DURANDAL_WIDTHS") or ""):gmatch("[%d.]+") do WIDTHS[#WIDTHS + 1] = tonumber(one) end
+local function widthOf(fs, text)
+    local width = 0
+    for char in tostring(text or ""):gmatch("[^\128-\191]") do width = width + (WIDTHS[char:byte() - 31] or 0.5) end
+    return width * (fs.__size or 12)
+end
 local newTexture, newString, setLevel = impl.CreateTexture, impl.CreateFontString, impl.SetFrameLevel
 function impl:CreateTexture(_, layer, _, sub) local t = newTexture(self) t.__layer, t.__sub = layer, sub return t end
 function impl:CreateFontString(_, layer) local t = newString(self) t.__layer = layer return t end
@@ -181,6 +188,14 @@ else
     elseif scene == "mana" then clickPart("mana")
     elseif scene == "report" then SlashCmdList["DURANDAL"]("report")
     elseif scene == "look" then clickValue("look")
+    elseif scene == "handles" or scene == "handles-apart" then           -- "Move with the mouse", on the HUD
+        DurandalOptions:Hide()
+        if scene == "handles-apart" then
+            ns.db.rowLayout.castbar = { mode = "column", x = 150, y = 60 }
+            ns.db.rowLayout.threat = { mode = "column", x = 150, y = 40 }
+            ns.RequestRebuild() M.advance(0.3)
+        end
+        SlashCmdList["DURANDAL"]("unlock") M.advance(0.3)
     elseif scene == "more" then clickValue("more")
     elseif scene == "share" then
         ns.db.scale, ns.db.previous = 1.2, "Durandal1"
@@ -320,7 +335,7 @@ local function visit(f, level, alpha, clip)
         visit(child, region and own or (child.__levelSet and child.__level or own + 1), alpha, clip)
     end
 end
-local HUD = scene == "list" or scene:find("^fight") or scene:find("^panel")
+local HUD = scene == "list" or scene:find("^fight") or scene:find("^panel") or scene:find("^handles")
 if HUD then                                  -- the HUD itself, the mouse over a reminder
     -- Placed by screen coordinates on the mock's screen, narrower than this one.
     local point = ns.Click.list and ns.Click.list.__points[1]

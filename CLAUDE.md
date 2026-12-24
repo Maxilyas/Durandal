@@ -50,6 +50,7 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 ## Où sont les choses
 
 - **Socle** : `Core.lua` (réglages par défaut, messages, aides), `Data.lua` (sorts, effets, builds), `Talents.lua` (ce que le personnage connaît), `State.lua` (cible, minuteurs tirés des lancers), `Locale.lua` (anglais et français, à garder en phase).
+- **Blocs au-dessus du HUD** (incantation de la cible, aggro) : à leur place ou déplacés, par `ns.BlockPlace` et `ns.PutBlock` (`Layout.lua`).
 - **HUD** : `Resource.lua` (Sceau, mana), `Icons.lua`, `Auras.lua`, `CastBar.lua`, `Swing.lua`, `Threat.lua` (aggro), `Swap.lua` (changement de Sceau), `Layout.lua`.
 - **Bénédictions** : `Group.lua` (hors combat), `Fight.lua` (en combat, option `groupCombat`), `Cleanse.lua` (purification), `Click.lua` (boutons et listes).
 - **Avant un combat** : `Reminders.lua`, `Trinkets.lua`.
@@ -57,7 +58,7 @@ Le code public de l'interface du jeu répond à la plupart des questions : dép�
 
 Les lignes du panneau des bénédictions se règlent toutes de la même façon : `ns.db.track[ligne]` vaut `red`, `grey` ou `never`, et `ns.TRACKED` (`Data.lua`) dit ce que chacune accepte. Une nouvelle ligne passe par là. Righteous Fury est grise par défaut, à la demande de l'auteur.
 
-Dans « My HUD », un réglage est une **carte** : un dessin de ce qu'il change à l'écran, un nom court, et la phrase complète au survol. Les cartes sont dans `Controls.lua` (`C.Cards`, `C.SwitchCard`, `C.DotsCard`...), leurs dessins et leur liste dans `Options.lua` (`PART_CARDS`). L'ordre d'une page, voulu par l'auteur : taille, « Où la mettre », ce qu'elle montre, alertes. **Aucune page ne doit défiler**, sans être serrée pour autant : `tests/pages.lua` le vérifie, même avec tout à part.
+Dans « My HUD » et « Appearance », un réglage est une **carte** : un dessin de ce qu'il change à l'écran, un nom court, et la phrase complète au survol. Les cartes sont dans `Controls.lua` (`C.Cards`, `C.SwitchCard`, `C.DotsCard`...), leurs dessins et leur liste dans `Options.lua` (`PART_CARDS`). L'ordre d'une page, voulu par l'auteur : taille, « Où la mettre », ce qu'elle montre, alertes. **Aucune page ne doit défiler**, sans être serrée pour autant : `tests/pages.lua` le vérifie, même avec tout à part. Sous l'aperçu, la liste de toutes les parties (`PARTS`, `Options.lua`) : une nouvelle partie s'y ajoute, avec son texte court `CHIP_...`. Dans l'aperçu, ce qui n'existe qu'en combat ou qu'au repos porte `when` (`Preview.lua`) : à la même place, seul ce qui est du moment est dessiné.
 
 Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir se changer dans la fenêtre : `tests/options.lua` le vérifie. S'il prend une valeur parmi plusieurs, l'ajouter à `CHOICES` dans `Share.lua`.
 
@@ -65,7 +66,7 @@ Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir 
 
 **Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance sur les sorts bloqués, en combat et hors combat (1.6.2), panneau qui s'étend vers la gauche en place en combat après un déplacement à la souris (1.6.3), clic sur un allié hors de portée sans effet, Sceau gardé d'un combat à l'autre (1.6.4).
 
-**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, blocs déplacés à la souris (incantation de la cible, aggro) et page « Appearance » en cartes (1.6.5), groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 

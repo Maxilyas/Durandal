@@ -82,6 +82,41 @@ local function rebuild()
 end
 
 ---------------------------------------------------------------------------
+-- The two blocks above the HUD, the target's cast and the aggro: there, or on
+-- their own. ns.BlockPlace: x and y of their place (top-left corner, from the
+-- HUD's top centre), or nil when they are above the HUD.
+---------------------------------------------------------------------------
+function ns.BlockPlace(key)
+    local layout = ns.RowLayout(key)
+    if layout.mode == "stack" or type(layout.x) ~= "number" or type(layout.y) ~= "number" then return nil end
+    return layout.x, layout.y
+end
+-- The room they take above the HUD, below one of them or in all.
+function ns.BlocksAbove(under)
+    local db, height = ns.db, 5
+    for _, key in ipairs({ "castbar", "threat" }) do
+        if key == under then break end
+        local on = key == "threat" and ns.modules.threat.enabled or key == "castbar" and db.modules.castbar
+        if on and not ns.BlockPlace(key) then height = height + db.sizes[key] + 4 end
+    end
+    return height
+end
+-- apart: false = back above the HUD (its own place is kept for next time);
+-- true = on its own, where it was, else where it is now. moved: it has just been
+-- dropped somewhere.
+function ns.PutBlock(key, apart, moved)
+    local layout, f = ns.RowLayout(key), ns.modules[key].frame
+    layout.mode = apart and "column" or "stack"
+    if not apart or not moved and type(layout.x) == "number" and type(layout.y) == "number" then return end
+    local left, top, middle, rtop = f:GetLeft(), f:GetTop(), root:GetCenter(), root:GetTop()
+    if left and top and middle and rtop then
+        layout.x, layout.y = math.floor(left - middle + 0.5), math.floor(top - rtop + 0.5)
+    else
+        layout.x, layout.y = -math.floor(ns.db.width / 2), 40
+    end
+end
+
+---------------------------------------------------------------------------
 -- Visibility: alpha only, eased
 ---------------------------------------------------------------------------
 local targetAlpha, currentAlpha = 1, 1
