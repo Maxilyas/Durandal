@@ -1544,7 +1544,8 @@ end
 -- The preview side, shared by "My HUD" and "Appearance"
 ---------------------------------------------------------------------------
 -- Every part has its button under the drawing: it can be opened when it is off,
--- or when another one stands at the same place.
+-- or when another one stands at the same place. No tooltip, it would cover the
+-- other buttons: hover(key or nil) says its name over the drawing and lights it up.
 local PARTS = { "castbar", "threat", "buffs", "tiles", "seal", "mana", "swing", "main", "util", "items", "prep", "trinket", "group", "cleanse", "free" }
 local THERE = {
     threat = ns.modules.threat.For,
@@ -1553,12 +1554,13 @@ local THERE = {
 }
 local CHIP_COLUMNS, CHIP_HEIGHT, CHIP_GAP = 3, 20, 4
 local LIST_HEIGHT = math.ceil(#PARTS / CHIP_COLUMNS) * (CHIP_HEIGHT + CHIP_GAP)
-local function partList(page, parent, bottom)
+local function partList(page, parent, bottom, hover)
     local width = (STAGE - 32 - (CHIP_COLUMNS - 1) * CHIP_GAP) / CHIP_COLUMNS
     local chips = {}
     for i, key in ipairs(PARTS) do
         local b = C.Button(parent, width, CHIP_HEIGHT, "CHIP_" .. key, "stage", function() selectPart(key) end)
-        b.opens, b.tip, b.tipLine = key, "PART_" .. key, "DESC_" .. key
+        b.opens = key
+        b.onHover = function(over) hover(over and key or nil) end
         b.text:SetPoint("LEFT", b, "LEFT", 16, 0)
         b.dot = C.Disc(b, 6, "OVERLAY")
         b.dot:SetPoint("LEFT", b, "LEFT", 7, 0)
@@ -1579,10 +1581,10 @@ local function partList(page, parent, bottom)
             b:ClearAllPoints()
             b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 16 + column * (width + CHIP_GAP), bottom + (lines - 1 - line) * (CHIP_HEIGHT + CHIP_GAP))
             local chosen, on = shown.page == "hud" and shown.part == b.opens, b.opens == "free" or ns.db.modules[b.opens]
+            b.quiet = not on
             b:SetOn(chosen)
             local color = chosen and COLORS.dark or on and { C.Accent() } or COLORS.track
             b.dot:SetVertexColor(color[1], color[2], color[3])
-            if not on and not chosen then b.text:SetTextColor(COLORS.soft[1], COLORS.soft[2], COLORS.soft[3]) end
         end
     end)
 end
@@ -1616,14 +1618,15 @@ local function buildStage(parent)
     hint:SetWidth(STAGE - 116)
     hint:SetJustifyH("CENTER")
     local hovered
+    local function say(key)
+        hovered = key
+        hint:SetText(key and L["PART_" .. key] or L.HUD_HINT)
+    end
 
     preview = Preview.New(stage, STAGE - 12, HEIGHT - HEAD - FOOT - 38 - 20 - LIST_HEIGHT, {
         onPart = selectPart,
         onWheel = magnify,
-        onHover = function(key)
-            hovered = key
-            hint:SetText(key and L["PART_" .. key] or L.HUD_HINT)
-        end,
+        onHover = say,
         onIcon = function(key, item)
             if not shown.order then
                 selectPart(key)
@@ -1653,7 +1656,7 @@ local function buildStage(parent)
     further.tipLine = "ZOOM_TIP"
 
     local page = C.NewPage()
-    partList(page, stage, FOOT + 8)
+    partList(page, stage, FOOT + 8, function(key) say(key) preview:Light(key) end)
     local states = C.Segments(page, foot, STAGE - 32, { { "rest", "STATE_rest" }, { "combat", "STATE_combat" } },
         function() return shown.state end, function(v) shown.state, shown.back = v, nil touch() end)
     states:SetPoint("TOP", foot, "TOP", 0, -12)

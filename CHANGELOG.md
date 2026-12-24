@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.6
+
+- The mouse over the list of the parts, in `/durandal`, no longer opens a tooltip that covers the buttons beside it: the name shows above the drawing, and the part lights up in it.
+- While moving with the mouse, the handle of a short row beside the HUD stays just above its icons. It could float well above them.
+
 ## 1.6.5
 
 - The Appearance page is made of cards too. The colours, the opacity at rest and in a fight, when the HUD shows, the countdown and the key bindings are each shown on a little HUD with your own spells. Everything fits without scrolling. No setting changes.

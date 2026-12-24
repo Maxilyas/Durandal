@@ -546,6 +546,10 @@ function PreviewMixin:AimAtCursor()
     local dx, dy = px / scale - cx, py / scale - cy
     self.under = { x = seen.x + dx / seen.scale, y = seen.y + dy / seen.scale, dx = dx, dy = dy }
 end
+-- Lights up a part, as the mouse over it does. nil: none.
+function PreviewMixin:Light(key)
+    for _, part in pairs(self.parts) do part.tint:SetShown(part.key == key) end
+end
 function PreviewMixin:Center()
     self.under, self.look = nil, nil
 end

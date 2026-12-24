@@ -144,6 +144,18 @@ do
         if button then texts[textOf(button)] = true end
     end
     check("the list opens every part", wrong == nil, wrong)
+    -- The mouse over the list: the name over the drawing, the part lit, no tooltip
+    local tips, show = 0, GameTooltip.Show
+    GameTooltip.Show = function(...) tips = tips + 1 return show(...) end
+    local function said(key) for _, f in ipairs(M.frames) do if f.__kind == "FontString" and f.__text == (key and ns.L["PART_" .. key] or ns.L.HUD_HINT) and visible(f) then return true end end return false end
+    press(chip("main"), "rotation")
+    M.click(chip("seal"), "OnEnter")
+    check("the mouse over the list: its name over the drawing, the part lit up", said("seal") and not said(nil) and part("seal").tint:IsShown() and not part("mana").tint:IsShown())
+    M.click(chip("seal"), "OnLeave") M.click(chip("mana"), "OnEnter")
+    check("then the next one", said("mana") and part("mana").tint:IsShown() and not part("seal").tint:IsShown())
+    M.click(chip("mana"), "OnLeave")
+    check("then none, and no tooltip over the list", said(nil) and not part("mana").tint:IsShown() and tips == 0, tips)
+    GameTooltip.Show = show
     check("no aggro for who is not a tank, no free icon without one", chip("threat") == nil and chip("free") == nil)
     ns.db.modules.swing = false ns.RequestRebuild() M.advance(0.1)
     press(chip("swing"), "a part switched off")

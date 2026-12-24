@@ -232,9 +232,11 @@ function C.Button(parent, width, height, key, kind, onClick)
             local c = kind == "danger" and COLORS.danger or (kind == "stage" and COLORS.stageButton) or COLORS.control
             local lift = over and 1.3 or 1
             back:SetColor(c[1] * lift, c[2] * lift, c[3] * lift)
-            text:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+            local t = b.quiet and not over and COLORS.soft or COLORS.text
+            text:SetTextColor(t[1], t[2], t[3])
         end
     end
+    -- quiet: written in grey as long as the mouse is not over it.
     function b:SetOn(value)
         on = value and true or false
         paint()
@@ -244,8 +246,14 @@ function C.Button(parent, width, height, key, kind, onClick)
         over = true
         paint()
         if self.tip then C.Tip(self, L[self.tip], self.tipLine and L[self.tipLine]) end
+        if self.onHover then self.onHover(true) end
     end)
-    b:SetScript("OnLeave", function() over = false paint() C.HideTip() end)
+    b:SetScript("OnLeave", function(self)
+        over = false
+        paint()
+        C.HideTip()
+        if self.onHover then self.onHover(false) end
+    end)
     b:SetScript("OnClick", onClick)
     paint()
     return b

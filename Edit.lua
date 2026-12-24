@@ -542,7 +542,8 @@ local function showBlocks(want)
     end
 end
 
--- No handle over another one: they go up until there is room.
+-- No handle over another one. One that is wider than its row first goes over to the
+-- other side of it; then they go up until there is room.
 local STEP = 15
 local HANDLE_ORDER = { "main", "util", "items", "prep", "group", "cleanse", "castbar", "threat" }
 local function box(f)
@@ -556,14 +557,14 @@ local function spreadHandles()
     for _, key in ipairs(HANDLE_ORDER) do
         local h = rowHandles[key]
         if h and h:IsShown() then
-            local owner, up = ns.modules[key].frame, 3
-            for _ = 1, #HANDLE_ORDER do
+            local owner = ns.modules[key].frame
+            for i = 0, 2 * #HANDLE_ORDER do
                 local mine, free = box(h), true
                 for _, other in ipairs(taken) do if meet(mine, other) then free = false end end
                 if free then break end
-                up = up + STEP
+                local side, up = i % 2 == 0 and "RIGHT" or "LEFT", 3 + STEP * math.floor((i + 1) / 2)
                 h:ClearAllPoints()
-                h:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, up)
+                h:SetPoint("BOTTOM" .. side, owner, "TOP" .. side, 0, up)
             end
             taken[#taken + 1] = box(h)
         end
