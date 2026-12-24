@@ -44,6 +44,19 @@ local function meet(a, b) return a[1] < b[2] and b[1] < a[2] and a[4] < b[3] and
 drag(aggro, middle + 250, top + 90)
 check("same place: two handles, one above the other", handles.castbar:IsShown() and handles.threat:IsShown() and not meet(box(handles.castbar), box(handles.threat)))
 drag(aggro, middle - 260, top + 40)
+-- A small row beside the HUD, its handle wider than itself: it goes to the other
+-- side, not up in the air
+do
+    local row = ns.RowLayout("items")
+    row.mode, row.x, row.y = "row", -ns.db.width / 2 - 70, 24 + 3
+    ns.RequestRebuild() M.advance(0.3)
+    local h, f, main = handles.items, ns.modules.items.frame, nil
+    for _, one in ipairs(M.frames) do if rawget(one, "doneText") then main = one end end
+    check("wider than its row, and too close to the HUD's", h:GetWidth() > f:GetWidth() and f:GetLeft() + h:GetWidth() > main:GetLeft(), h:GetWidth() .. " " .. f:GetWidth())
+    check("its handle goes over to the left, just above it", near(h:GetRight(), f:GetRight()) and near(h:GetBottom(), f:GetTop() + 3) and not meet(box(h), box(main)), h:GetBottom() - f:GetTop())
+    row.mode, row.x, row.y = "stack", nil, nil
+    ns.RequestRebuild() M.advance(0.3)
+end
 
 -- A fight: the examples go, the real ones come at the same place
 M.setCombat(true) M.advance(0.3)

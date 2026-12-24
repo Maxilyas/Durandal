@@ -188,11 +188,15 @@ else
     elseif scene == "mana" then clickPart("mana")
     elseif scene == "report" then SlashCmdList["DURANDAL"]("report")
     elseif scene == "look" then clickValue("look")
+    elseif scene == "list-hover" then               -- the mouse over a part of the list
+        clickPart("castbar")
+        for _, f in ipairs(M.frames) do if rawget(f, "opens") == "util" then M.click(f, "OnEnter") end end
     elseif scene == "handles" or scene == "handles-apart" then           -- "Move with the mouse", on the HUD
         DurandalOptions:Hide()
         if scene == "handles-apart" then
             ns.db.rowLayout.castbar = { mode = "column", x = 150, y = 60 }
             ns.db.rowLayout.threat = { mode = "column", x = 150, y = 40 }
+            ns.db.rowLayout.items = { mode = "row", x = -218, y = 27, perLine = 3 }
             ns.RequestRebuild() M.advance(0.3)
         end
         SlashCmdList["DURANDAL"]("unlock") M.advance(0.3)
