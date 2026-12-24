@@ -64,9 +64,9 @@ Un nouveau réglage se déclare dans `ns.defaults` (`Core.lua`) et doit pouvoir 
 
 ## Ce qui est vu en jeu, et ce qui ne l'est pas
 
-**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance sur les sorts bloqués, en combat et hors combat (1.6.2), panneau qui s'étend vers la gauche en place en combat après un déplacement à la souris (1.6.3), clic sur un allié hors de portée sans effet, Sceau gardé d'un combat à l'autre (1.6.4).
+**Vu en jeu, en Sacré (Shockadin, niveaux 39 et 40), avec un seul allié** : Sceau et alerte rouge, mana et coût du sort en cours, règle des 5 secondes, rotation, panneau des bénédictions au repos et en combat, Oath of Light, liste au survol en combat, purification au clic, fenêtre d'options en cartes (1.6.2), Righteous Fury grise en combat, temps de Forbearance sur les sorts bloqués, en combat et hors combat (1.6.2), panneau qui s'étend vers la gauche en place en combat après un déplacement à la souris (1.6.3), clic sur un allié hors de portée sans effet, Sceau gardé d'un combat à l'autre (1.6.4), page « Appearance » en cartes, liste des parties, incantation de la cible déplacée à la souris (1.6.5).
 
-**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, blocs déplacés à la souris (incantation de la cible, aggro) et page « Appearance » en cartes (1.6.5), groupe complet, raid, champ de bataille.
+**Pas encore confirmé** : Hammer of Justice allumé seulement à portée (0.2.5), un allié qui quitte le groupe en combat (0.2.6), rappels d'huile et de bijou, ligne d'aggro déplacée à la souris (1.6.5), groupe complet, raid, champ de bataille.
 
 **Jamais joué** : Protection (aggro, provocation, Holy Shield), Vindicte (Vengeance, changement de Sceau avec Unsealed Wrath), Light's Vigil. Les retours des joueurs arrivent avec le texte de `/durandal report`.
 
