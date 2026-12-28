@@ -53,13 +53,39 @@ local function look(what)
         end
     end
 end
+-- The page behind each "+": as high as it gets, with a full spellbook.
+local function lookBehind(what)
+    M.book = { { "First Aid", 10846 }, { "Cooking", 2550 }, { "Fishing", 7620 }, { "Mining", 2575 }, { "Smelting", 2656 }, { "Find Minerals", 2580 },
+        { "Blacksmithing", 2018 }, { "Sense Undead", 5502 } }
+    ns.RequestRebuild() M.advance(0.2)
+    for _, key in ipairs({ "main", "util", "items" }) do
+        M.click(opener("mana")) M.advance(0.1)
+        M.click(opener(key)) M.advance(0.1)
+        local plus
+        for _, f in ipairs(M.frames) do if rawget(f, "adds") == key and visible(f) then plus = f end end
+        check("+ of " .. key .. what .. ": there", plus ~= nil)
+        if plus then M.click(plus) M.advance(0.1) measure("+ of " .. key .. what) end
+    end
+    M.book = nil
+    ns.RequestRebuild() M.advance(0.2)
+end
 look("")
+lookBehind("")
 -- As someone who changed everything: rows apart, icons chosen by hand.
 for _, layout in pairs(ns.db.rowLayout) do layout.mode, layout.x, layout.y = "row", 100, -50 end
 for key in pairs(ns.SPELLS) do ns.BuildDB().spells[key] = true end
 ns.db.groupCombat, ns.db.track.fury = true, "red"
 ns.RequestRebuild() M.advance(0.2)
 look(", all apart")
+lookBehind(", every icon on")
+do
+    local shown = ns.BuildDB().spells
+    ns.BuildDB().spells = {}
+    for key in pairs(ns.SPELLS) do ns.BuildDB().spells[key] = false end
+    lookBehind(", every icon off")
+    ns.BuildDB().spells = shown
+    ns.RequestRebuild() M.advance(0.2)
+end
 ns.db.modules.group = false ns.RequestRebuild() M.advance(0.2)
 look(", without the panel")
 for _, f in ipairs(M.frames) do if rawget(f, "value") == "look" and visible(f) then M.click(f) break end end

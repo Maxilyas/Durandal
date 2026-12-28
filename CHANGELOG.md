@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.7
+
+- The page of a row (rotation, utility, trinkets and consumables, effects) now shows what is in it, and nothing else: no more grey icons.
+  - The mouse over an icon shows an "x": a click removes it from the HUD.
+  - "+", after the last icon, adds one: what is in no row comes first, then the other rows, then the rest of your spellbook. An ability is in one row at a time: added here, it leaves the other one. Until now this took the mouse mode, or the number of the spell.
+  - Blessings, auras and Righteous Fury are not offered there: the blessings panel already follows them.
+  - Your HUD itself does not change until you click.
+- The tooltips of the settings window are opaque: the page no longer shows through their text.
+
 ## 1.6.6
 
 - The mouse over the list of the parts, in `/durandal`, no longer opens a tooltip that covers the buttons beside it: the name shows above the drawing, and the part lights up in it.

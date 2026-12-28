@@ -58,6 +58,7 @@ Tapez `/durandal`. Votre HUD est dessiné dans la fenêtre : cliquez sur une par
 ![La fenêtre d'options](https://raw.githubusercontent.com/Maxilyas/Durandal/main/publication/images/click.jpg)
 
 - **Trois modèles pour commencer** : Essentiel, Équilibré ou Complet
+- **« × » retire** une icône, **« + » en ajoute** une autre à la rangée de votre choix, même venue du reste de votre grimoire
 - **Chaque partie où vous voulez** : dans le HUD, ou à part, en ligne ou en colonne
 - **À votre goût** : taille, largeur, opacité, couleurs, surbrillances
 - **Vos réglages dans un texte**, à copier sur un autre paladin

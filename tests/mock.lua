@@ -55,6 +55,10 @@ local impl = {}
 M.impl = impl                -- tests/tools/render_options.lua completes it
 function impl:CreateTexture() return newWidget("Texture", self) end
 function impl:CreateFontString() return newWidget("FontString", self) end
+function impl:CreateLine() return newWidget("Line", self) end
+function impl:SetStartPoint(point, to, x, y) self.__from = { point, to, x or 0, y or 0 } end
+function impl:SetEndPoint(point, to, x, y) self.__to = { point, to, x or 0, y or 0 } end
+function impl:SetThickness(size) self.__thick = size end
 function impl:CreateAnimationGroup()
     local group = newWidget("AnimationGroup", self)
     self.__groups = self.__groups or {}
@@ -796,7 +800,8 @@ function M.wear(id, slot)
     M.fire("PLAYER_EQUIPMENT_CHANGED", slot, false)
     M.fire("BAG_UPDATE_DELAYED")
 end
--- The spellbook: M.book = { { name, id, rank }, ... }, else what is known.
+-- The spellbook: M.book = { { name, id, rank [, passive [, itemType]] }, ... },
+-- else what is known. itemType: 1 an ability, 2 one still to learn.
 local function bookList()
     if M.book then return M.book end
     local list = {}
@@ -811,7 +816,8 @@ C_SpellBook = {
     GetSpellBookSkillLineInfo = function() return { name = "Paladin", itemIndexOffset = 0, numSpellBookItems = #bookList() } end,
     GetSpellBookItemInfo = function(index)
         local item = bookList()[index]
-        return item and { name = item[1], spellID = item[2], actionID = item[2], subName = item[3], isPassive = false } or nil
+        return item and { name = item[1], spellID = item[2], actionID = item[2], subName = item[3], isPassive = item[4] or false,
+            itemType = item[5] or 1, iconID = C_Spell.GetSpellTexture(item[2]), isOffSpec = false } or nil
     end,
 }
 C_ClassTalents = { GetActiveConfigID = function() if M.noTraits then return nil end return 268209 end }

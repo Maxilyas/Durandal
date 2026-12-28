@@ -60,6 +60,7 @@ Type `/durandal`. Your HUD is drawn in the window: click a part of it, and its s
 ![The options window](publication/images/click.jpg)
 
 - **Three models to start from**: Essential, Balanced or Complete
+- **"×" removes** an icon, **"+" adds** any other to the row you want, even from the rest of your spellbook
 - **Any part, anywhere**: in the HUD, or on its own as a row or a column
 - **Your look**: size, width, opacity, colours, highlights
 - **Your settings in one text**, to copy to another paladin

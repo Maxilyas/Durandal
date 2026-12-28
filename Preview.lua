@@ -157,6 +157,7 @@ function Preview.ItemTip(frame, item, line)
     if not shown then GameTooltip:SetText(item.name or "Durandal") end
     if line then GameTooltip:AddLine(line, 0.6, 1, 0.75, true) end
     GameTooltip:Show()
+    C.BackTip(line)
 end
 
 function Preview.ItemTexture(item)
