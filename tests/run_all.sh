@@ -43,6 +43,7 @@ run "key labels (game buttons)" "$T/keys.lua" "$T" "$A" buttons
 run "key labels (slot numbers)" "$T/keys.lua" "$T" "$A" slots
 run "target's cast and aggro, moved" "$T/blocks.lua" "$T" "$A"
 run "options window" "$T/options.lua" "$T" "$A"
+run "bring any ability into a row" "$T/adding.lua" "$T" "$A"
 run "every page, level 1" "$T/pages.lua" "$T" "$A" new
 run "every page, Unsealed Wrath in French" "$T/pages.lua" "$T" "$A" retEcho frFR
 run "every page, Protection" "$T/pages.lua" "$T" "$A" protection

@@ -101,25 +101,30 @@ end
 -- Known spells: the highest known rank of each tracked spell.
 ---------------------------------------------------------------------------
 -- The spellbook, by name: a rank this file does not list is still found, in
--- any language. ns.book = { { name, id, rank, passive } } in the book's order.
+-- any language. ns.book = { { name, id, rank, passive, tab,
+-- icon, cast } } in the book's order; cast: an ability of this character, not a
+-- passive one nor one still to learn.
 ns.book = {}
 local idByName = {}
 local function readBook()
     local B, book = C_SpellBook, {}
     for name in pairs(idByName) do idByName[name] = nil end
+    local spellType = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1
     if B and B.GetNumSpellBookSkillLines and B.GetSpellBookSkillLineInfo and B.GetSpellBookItemInfo then
         local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
         for line = 1, Num(Call(B.GetNumSpellBookSkillLines)) or 0 do
             local info = Call(B.GetSpellBookSkillLineInfo, line)
             local first = type(info) == "table" and Num(info.itemIndexOffset)
             local count = type(info) == "table" and Num(info.numSpellBookItems)
+            local ours = type(info) == "table" and not Bool(info.shouldHide) and not Num(info.offSpecID)
             for index = (first or 0) + 1, (first or 0) + (count or 0) do
                 local item = Call(B.GetSpellBookItemInfo, index, bank)
                 local id = type(item) == "table" and (Num(item.spellID) or Num(item.actionID))
                 local name = type(item) == "table" and ns.Plain(item.name)
                 if id and type(name) == "string" then
                     book[#book + 1] = { name = name, id = id, rank = ns.Plain(item.subName), passive = Bool(item.isPassive),
-                        tab = ns.Plain(info.name) }
+                        tab = ns.Plain(info.name), icon = ns.Plain(item.iconID),
+                        cast = ours and Num(item.itemType) == spellType and not Bool(item.isPassive) and not Bool(item.isOffSpec) }
                     idByName[name] = id                 -- the last one is the highest rank
                 end
             end
@@ -161,6 +166,33 @@ local function refreshKnown()
             known[key], byName[key], keyByID[listed] = listed, listed, key
         end
     end
+end
+
+-- What the player can cast and Durandal does not follow by itself: the rest of
+-- the spellbook, one entry for each name (its last rank). { id, name, texture },
+-- in its order. Every spell of Data.lua is left out, by its name too, for the
+-- ranks that file does not list: those have a row, or the blessings panel.
+local AUTO_ATTACK = 6603
+function ns.OtherSpells()
+    local out, had, ours = {}, {}, {}
+    for _, def in pairs(ns.SPELLS) do
+        for _, id in ipairs({ def.ids[1], def.greater and def.greater[1] }) do
+            local name = spellName(id)
+            if name then ours[name] = true end
+        end
+    end
+    for _, item in ipairs(ns.book) do
+        if item.cast and item.id ~= AUTO_ATTACK and not ours[item.name] and not ns.SpellKey(item.id) then
+            local one = had[item.name]
+            if not one then
+                one = { name = item.name }
+                had[item.name] = one
+                out[#out + 1] = one
+            end
+            one.id, one.texture = item.id, item.icon
+        end
+    end
+    return out
 end
 
 function ns.KnownSpell(key)

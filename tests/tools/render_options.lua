@@ -77,6 +77,7 @@ end
 local NAMES = { [20930] = "Horion sacré", [20271] = "Jugement", [10333] = "Frappe sacrée", [20924] = "Consécration", [10314] = "Exorcisme",
     [24239] = "Marteau de courroux", [20216] = "Faveur divine", [10308] = "Marteau de la justice", [1020] = "Bouclier divin", [10310] = "Imposition des mains",
     [10278] = "Bénédiction de protection", [1044] = "Bénédiction de liberté", [20293] = "Sceau de piété", [20154] = "Sceau de piété", [20920] = "Sceau d'autorité", [20357] = "Sceau de sagesse",
+    [19943] = "Éclair lumineux", [25292] = "Lumière sacrée", [20308] = "Sceau du Croisé", [20349] = "Sceau de lumière", [20164] = "Sceau de justice", [4987] = "Epuration",
     [20423] = "Sceau de fureur", [25291] = "Bénédiction de puissance", [25290] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois", [133] = "Boule de feu",
     [10293] = "Aura de dévotion", [10301] = "Aura de vindicte", [19746] = "Aura de concentration", [25780] = "Fureur vertueuse", [1328548] = "Oath of Light" }
 local plainName = C_Spell.GetSpellName
@@ -170,6 +171,14 @@ else
         else
             M.point(ns.modules.group.marks[os.getenv("DURANDAL_KIND") or "party1"].button)
             M.advance(0.1)
+        end
+    elseif scene == "add" or scene == "over" then     -- behind the "+"; the mouse over an icon: its "x"
+        M.book = { { "Attack", 6603 }, { "First Aid", 10846 }, { "Cooking", 2550 }, { "Fishing", 7620 }, { "Sense Undead", 5502 }, { "Mining", 2575 } }
+        ns.RequestRebuild() M.advance(1)
+        clickPart(scene == "add" and "main" or "util")
+        for _, f in ipairs(M.frames) do
+            if scene == "add" and rawget(f, "adds") == "main" and f.__shown then M.click(f) M.advance(0.1) break end
+            if scene == "over" and rawget(f, "rowName") == "util" and f.entry and f.entry.itemID == "divineShield" and f.__shown then M.click(f, "OnEnter") break end
         end
     elseif scene == "trinket-first" then
         ns.PutReminder("trinket", "blessing")
@@ -319,6 +328,14 @@ local function visit(f, level, alpha, clip)
         pieces[#pieces + 1] = { level = level + 1, layer = 4, sub = 0, index = f.__index,
             out = string.format('{"x":%.2f,"y":%.2f,"w":%.2f,"h":%.2f,"scale":1,"alpha":%.3f,"color":%s,"texture":"","coord":[0,1,0,1],"gray":false,"text":%s,"size":%s,"outline":false,"justify":"LEFT","wrap":true,"clip":%s,"fixed":true}',
                 l, b + h - height, w, height, alpha, json(f.__textColor or { 1, 1, 1, 1 }), json(table.concat(out, " ")), tostring(f.__size or 12), clip and json(clip) or "null") }
+    end
+    if f.__kind == "Line" then                   -- both ends from the middle of a frame
+        local l, b, w, h = M.rect(f.__to[2])
+        local x, y, s = l + w / 2, b + h / 2, scaleOf(f.__parent)
+        pieces[#pieces + 1] = { level = level, layer = 4, sub = 0, index = f.__index,
+            out = string.format('{"line":[%.2f,%.2f,%.2f,%.2f,%.2f],"alpha":%.3f,"color":%s,"clip":null}', x + f.__from[3] * s, y + f.__from[4] * s,
+                x + f.__to[3] * s, y + f.__to[4] * s, f.__thick * s, alpha, json(f.__color)) }
+        return
     end
     if isRegion then
         local l, b, w, h = M.rect(f)

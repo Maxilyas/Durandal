@@ -1,5 +1,5 @@
 -- Options window: welcome page, preview, every setting within reach, icons
--- shown or hidden, icons sorted in two clicks.
+-- taken out and added, icons sorted in two clicks.
 TESTDIR = arg[1]
 local ADDONDIR = arg[2]
 dofile(TESTDIR .. "/mock.lua")
@@ -256,41 +256,53 @@ press(find(function(f) return rawget(f, "mode") == "stack" end), "stack card")
 check("row back in the HUD", not ns.modules.util.detached)
 ns.RowLayout("util").perLine = 0
 
--- Icons shown or hidden ----------------------------------------------------------------
+-- Icons taken out, icons added ---------------------------------------------------------
 local spells = function() return ns.BuildDB().spells end
-press(cell("util", "blessingOfFreedom"), "blessingOfFreedom")
-check("icon hidden with one click", spells().blessingOfFreedom == false and not onHud("util", "blessingOfFreedom") and drawn("util", "blessingOfFreedom") == nil)
-check("a hidden icon stays in the list", cell("util", "blessingOfFreedom") ~= nil)
-press(cell("util", "blessingOfFreedom"), "blessingOfFreedom")
-check("a second click goes back to automatic", spells().blessingOfFreedom == nil and onHud("util", "blessingOfFreedom"))
-press(cell("util", "cleanse"), "cleanse")
-check("an icon hidden by default can be shown", spells().cleanse == true and onHud("util", "cleanse"))
+local function add(rowName, itemID)          -- "+", the icon, "Done"
+    M.advance(0.3)                           -- not a double click
+    press(find(function(f) return rawget(f, "adds") == rowName end), "+ of " .. rowName)
+    press(find(function(f) return rawget(f, "action") and f.entry and f.entry.itemID == itemID end), itemID .. " behind the +")
+    press(find(function(f) return rawget(f, "closes") end), "done")
+    M.advance(0.3)
+end
+do
+    local before = keys("util")
+    check("only what is on the HUD", cell("util", "cleanse") == nil and count("util") == 5, count("util"))
+    press(cell("util", "blessingOfFreedom"), "blessingOfFreedom")
+    check("icon taken out with one click", spells().blessingOfFreedom == false and not onHud("util", "blessingOfFreedom") and drawn("util", "blessingOfFreedom") == nil)
+    check("and gone from the page", cell("util", "blessingOfFreedom") == nil)
+    add("util", "blessingOfFreedom")
+    check("added again: automatic, at its place", spells().blessingOfFreedom == nil and keys("util") == before, keys("util"))
+end
+add("util", "cleanse")
+check("an icon that is off by default can be added", spells().cleanse == true and onHud("util", "cleanse"))
 pressText("ICONS_AUTO")
 check("back to the automatic choice", spells().cleanse == nil and not onHud("util", "cleanse") and byText(ns.L.ICONS_AUTO) == nil)
 pressPart("tiles")
 press(cell("tiles", "tile:vengeance"), "vengeance tile")
-check("effect hidden", ns.BuildDB().tiles.vengeance == false and not onHud("tiles", "vengeance"))
-press(cell("tiles", "tile:vengeance"), "vengeance tile")
+check("effect taken out", ns.BuildDB().tiles.vengeance == false and not onHud("tiles", "vengeance"))
+add("tiles", "tile:vengeance")
+check("and added again", ns.BuildDB().tiles.vengeance == nil and onHud("tiles", "vengeance"))
 
 -- Mana potion: listed even when none is carried
 pressPart("items")
 check("Mana potion is listed without carrying any", cell("items", "manaPotion") ~= nil and not onHud("items", "manaPotion"))
 press(cell("items", "manaPotion"), "mana potion")
-check("and can be hidden in advance", spells().manaPotion == false)
+check("and can be taken out in advance", spells().manaPotion == false)
 M.bags[13444] = 3
 M.fire("BAG_UPDATE_DELAYED") M.advance(1)
-check("hidden Mana potion stays hidden", not onHud("items", "manaPotion"))
-press(cell("items", "manaPotion"), "mana potion")
-check("shown again, it is on the HUD", onHud("items", "manaPotion"), keys("items"))
+check("Mana potion taken out stays out", not onHud("items", "manaPotion"))
+add("items", "manaPotion")
+check("added again, it is on the HUD", onHud("items", "manaPotion"), keys("items"))
 check("with the cooldown of every potion", ns.items.manaPotion.group == "potion")
 
--- An extra spell can be hidden without losing its number
+-- An extra spell can be taken out without losing its number
 ns.db.customSpells = "20572"
 ns.RequestRebuild() M.advance(0.1)
 pressPart("util")
 check("extra spell on the HUD", onHud("util", "custom20572"))
 press(cell("util", "custom20572"), "extra spell")
-check("extra spell hidden", not onHud("util", "custom20572") and ns.db.customSpells == "20572")
+check("extra spell taken out", not onHud("util", "custom20572") and ns.db.customSpells == "20572")
 ns.db.customSpells = ""
 ns.BuildDB().spells = {}
 ns.RequestRebuild() M.advance(0.1)
